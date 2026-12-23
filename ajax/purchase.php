@@ -9,6 +9,8 @@ use GlpiPlugin\Buyinfo\Rights;
 header('Content-Type: application/json; charset=UTF-8');
 header('Cache-Control: no-store');
 
+global $DB;
+
 Session::checkLoginUser();
 
 $respond = static function (array $payload, int $status = 200): never {
@@ -72,6 +74,9 @@ try {
 } catch (RuntimeException $exception) {
     $respond(['ok' => false, 'error' => $exception->getMessage()], 400);
 } catch (Throwable $exception) {
-    Toolbox::logError('Plugin BuyInfo AJAX: ' . $exception->getMessage());
-    $respond(['ok' => false, 'error' => 'Erro inesperado ao processar os dados da compra.'], 500);
+    error_log('Plugin BuyInfo AJAX: ' . $exception->getMessage() . ' in ' . $exception->getFile() . ':' . $exception->getLine());
+    $msg = Rights::isSuperAdmin()
+        ? 'Erro ao processar os dados da compra: ' . $exception->getMessage()
+        : 'Erro inesperado ao processar os dados da compra.';
+    $respond(['ok' => false, 'error' => $msg], 500);
 }

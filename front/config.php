@@ -9,6 +9,8 @@ use GlpiPlugin\Buyinfo\Menu;
 use GlpiPlugin\Buyinfo\OptionRepository;
 use GlpiPlugin\Buyinfo\Rights;
 
+global $DB;
+
 Session::checkLoginUser();
 if (!Rights::canConfig()) {
     Html::displayErrorAndDie('Você precisa de permissão de configuração para acessar esta tela.');

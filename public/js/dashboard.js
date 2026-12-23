@@ -238,7 +238,12 @@
       if (data.csrf_token) csrfToken = data.csrf_token;
 
       if (!response.ok || !data.ok) {
-        throw new Error(data.error || 'Não foi possível carregar o chamado.');
+        const msg = typeof data.error === 'string' && data.error.trim() !== ''
+          ? data.error
+          : (typeof data.message === 'string' && data.message.trim() !== ''
+            ? data.message
+            : 'Não foi possível carregar o chamado.');
+        throw new Error(msg);
       }
 
       if (drawerTitle) {
@@ -428,7 +433,12 @@
       if (data.csrf_token) csrfToken = data.csrf_token;
 
       if (!response.ok || !data.ok) {
-        throw new Error(data.error || 'Não foi possível salvar os dados da compra.');
+        const msg = typeof data.error === 'string' && data.error.trim() !== ''
+          ? data.error
+          : (typeof data.message === 'string' && data.message.trim() !== ''
+            ? data.message
+            : 'Não foi possível salvar os dados da compra.');
+        throw new Error(msg);
       }
 
       updateTableRow(data.ticket);

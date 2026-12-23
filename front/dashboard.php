@@ -38,7 +38,7 @@ try {
 } catch (InvalidArgumentException $exception) {
     $error = $exception->getMessage();
 } catch (Throwable $exception) {
-    Toolbox::logError('Plugin BuyInfo dashboard: ' . $exception->getMessage());
+    error_log('Plugin BuyInfo dashboard: ' . $exception->getMessage());
     $error = 'Não foi possível carregar os chamados de compras.';
 }
 

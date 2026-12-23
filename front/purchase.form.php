@@ -5,6 +5,8 @@ include '../../../inc/includes.php';
 use GlpiPlugin\Buyinfo\PurchaseService;
 use GlpiPlugin\Buyinfo\Rights;
 
+global $DB;
+
 Session::checkLoginUser();
 
 if (!Rights::canEdit()) {
@@ -21,7 +23,7 @@ try {
     (new PurchaseService($DB))->save($ticketId, $_POST);
     Session::addMessageAfterRedirect('Informações da compra salvas com sucesso.', true, INFO);
 } catch (Throwable $exception) {
-    Toolbox::logError('Plugin BuyInfo (ticket tab): ' . $exception->getMessage());
+    error_log('Plugin BuyInfo (ticket tab): ' . $exception->getMessage());
     Session::addMessageAfterRedirect($exception->getMessage(), true, ERROR);
 }
 

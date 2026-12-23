@@ -79,10 +79,15 @@ final class FieldsMigrator
 
     public function detectSourceTable(): ?string
     {
-        if (class_exists(self::SOURCE_CLASS) && method_exists(self::SOURCE_CLASS, 'getTable')) {
-            $table = (string) (self::SOURCE_CLASS)::getTable();
-            if ($table !== '' && $this->db->tableExists($table)) {
-                return $table;
+        $sourceClass = self::SOURCE_CLASS;
+        if (class_exists($sourceClass) && method_exists($sourceClass, 'getTable')) {
+            try {
+                $table = (string) $sourceClass::getTable();
+                if ($table !== '' && $this->db->tableExists($table)) {
+                    return $table;
+                }
+            } catch (\Throwable) {
+                // Faz fallback para os nomes conhecidos da tabela.
             }
         }
 
@@ -106,26 +111,37 @@ final class FieldsMigrator
      */
     public function diagnose(): array
     {
+        $alreadyInBuyinfo = $this->countBuyinfoRecords();
         $sourceTable = $this->detectSourceTable();
-        if ($sourceTable === null) {
+        if ($sourceTable === null || !$this->db->fieldExists($sourceTable, 'items_id')) {
             return [
                 'available'          => false,
                 'source_table'       => null,
                 'total_in_fields'    => 0,
-                'already_in_buyinfo' => $this->countBuyinfoRecords(),
+                'already_in_buyinfo' => $alreadyInBuyinfo,
                 'pending_import'     => 0,
             ];
         }
 
         $fieldTicketIds = [];
-        foreach ($this->db->request([
-            'SELECT' => ['items_id'],
-            'FROM'   => $sourceTable,
-        ]) as $row) {
-            $tId = (int) ($row['items_id'] ?? 0);
-            if ($tId > 0) {
-                $fieldTicketIds[$tId] = true;
+        try {
+            foreach ($this->db->request([
+                'SELECT' => ['items_id'],
+                'FROM'   => $sourceTable,
+            ]) as $row) {
+                $tId = (int) ($row['items_id'] ?? 0);
+                if ($tId > 0) {
+                    $fieldTicketIds[$tId] = true;
+                }
             }
+        } catch (\Throwable) {
+            return [
+                'available'          => false,
+                'source_table'       => $sourceTable,
+                'total_in_fields'    => 0,
+                'already_in_buyinfo' => $alreadyInBuyinfo,
+                'pending_import'     => 0,
+            ];
         }
 
         $existingBuyinfoIds = $this->loadExistingBuyinfoTicketIds();
