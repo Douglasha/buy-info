@@ -1,0 +1,359 @@
+<link rel="stylesheet" href="{{ css_url }}">
+{% set page_csrf_token = csrf_token() %}
+
+<div class="container-xl py-3 buyinfo-config">
+    <div class="page-header mb-3">
+        <div class="row align-items-center g-2">
+            <div class="col">
+                <h2 class="page-title">
+                    <i class="ti ti-settings me-2 text-primary"></i>Gestão de Compras — Configurações
+                </h2>
+                <div class="text-secondary mt-1">
+                    Gerencie categorias monitoradas, listas configuráveis de preenchimento e migração de dados do plugin Fields.
+                </div>
+            </div>
+            <div class="col-auto">
+                <a class="btn btn-outline-primary" href="{{ dashboard_url }}">
+                    <i class="ti ti-arrow-left me-1"></i>Voltar ao painel
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <ul class="nav nav-tabs mb-3">
+        <li class="nav-item">
+            <a class="nav-link {{ active_tab == 'general' ? 'active' : '' }}" href="{{ config_url }}?tab=general">
+                <i class="ti ti-category me-1"></i>Categorias e geral
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {{ active_tab == 'lists' ? 'active' : '' }}" href="{{ config_url }}?tab=lists&list_key={{ selected_list }}">
+                <i class="ti ti-list-details me-1"></i>Listas configuráveis
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {{ active_tab == 'migration' ? 'active' : '' }}" href="{{ config_url }}?tab=migration">
+                <i class="ti ti-database-import me-1"></i>Migração do Fields
+                {% if diagnosis.available and diagnosis.pending_import > 0 %}
+                    <span class="badge bg-yellow-lt ms-1">{{ diagnosis.pending_import }}</span>
+                {% endif %}
+            </a>
+        </li>
+    </ul>
+
+    {# Aba 1: Geral / Categorias #}
+    {% if active_tab == 'general' %}
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title">Categorias de chamados de Compras</h3>
+            </div>
+            <div class="card-body">
+                <form method="post" action="{{ config_url }}?tab=general">
+                    <input type="hidden" name="_glpi_csrf_token" value="{{ page_csrf_token }}">
+                    <input type="hidden" name="action" value="save_general">
+
+                    <div class="mb-3">
+                        <label class="form-label">Selecione as categorias monitoradas no painel e na aba do chamado</label>
+                        <select class="form-select" name="category_ids[]" multiple size="10">
+                            {% for cat in categories %}
+                                <option value="{{ cat.id }}" {{ cat.id in config.category_ids ? 'selected' : '' }}>
+                                    #{{ cat.id }} — {{ cat.name }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                        <div class="form-hint mt-1">
+                            Segure <kbd>Ctrl</kbd> (ou <kbd>Cmd</kbd>) para selecionar mais de uma categoria. Padrão original: categoria <code>#37</code>.
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" name="include_subcategories" value="1"
+                                   {{ config.include_subcategories ? 'checked' : '' }}>
+                            <span class="form-check-label">Incluir automaticamente subcategorias filhas</span>
+                        </label>
+                        <div class="form-hint">
+                            IDs efetivamente monitorados atualmente: <code>{{ effective_cats|join(', ') }}</code>
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-end">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="ti ti-device-floppy me-1"></i>Salvar configurações
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    {% endif %}
+
+    {# Aba 2: Listas configuráveis #}
+    {% if active_tab == 'lists' %}
+        <div class="row g-3">
+            <div class="col-12 col-lg-4">
+                <div class="list-group">
+                    {% for key, meta in list_definitions %}
+                        <a href="{{ config_url }}?tab=lists&list_key={{ key }}"
+                           class="list-group-item list-group-item-action d-flex justify-content-between align-items-center {{ selected_list == key ? 'active' : '' }}">
+                            <span>{{ meta.label }}</span>
+                            <span class="badge {{ selected_list == key ? 'bg-white text-primary' : 'bg-secondary-lt' }}">
+                                {{ options_grouped[key]|length }}
+                            </span>
+                        </a>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="col-12 col-lg-8">
+                {% set currentMeta = list_definitions[selected_list] %}
+                {% set currentOptions = options_grouped[selected_list] %}
+
+                <div class="card mb-3">
+                    <div class="card-header">
+                        <div>
+                            <h3 class="card-title mb-0">{{ currentMeta.label }}</h3>
+                            <div class="text-secondary small">{{ currentMeta.description }}</div>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <form method="post" action="{{ config_url }}?tab=lists&list_key={{ selected_list }}" class="row g-2 align-items-end">
+                            <input type="hidden" name="_glpi_csrf_token" value="{{ page_csrf_token }}">
+                            <input type="hidden" name="action" value="option_create">
+                            <input type="hidden" name="list_key" value="{{ selected_list }}">
+
+                            <div class="col-12 col-md-7">
+                                <label class="form-label">Nova opção</label>
+                                <input type="text" class="form-control" name="name" maxlength="255" required placeholder="Nome exibido na lista">
+                            </div>
+                            <div class="col-6 col-md-2">
+                                <label class="form-label">Ordem</label>
+                                <input type="number" class="form-control" name="sort_order" value="0" min="0">
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <button type="submit" class="btn btn-primary w-100">
+                                    <i class="ti ti-plus me-1"></i>Adicionar
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="table-responsive">
+                        <table class="table table-vcenter card-table">
+                            <thead>
+                                <tr>
+                                    <th>Nome</th>
+                                    <th style="width: 110px;">Ordem</th>
+                                    <th style="width: 110px;">Status</th>
+                                    <th class="text-end" style="width: 220px;">Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% if currentOptions is empty %}
+                                    <tr>
+                                        <td colspan="4" class="text-center text-secondary py-4">
+                                            Nenhuma opção cadastrada nesta lista.
+                                        </td>
+                                    </tr>
+                                {% endif %}
+                                {% for opt in currentOptions %}
+                                    <tr>
+                                        <td>
+                                            <form method="post" action="{{ config_url }}?tab=lists&list_key={{ selected_list }}" id="opt-form-{{ opt.id }}">
+                                                <input type="hidden" name="_glpi_csrf_token" value="{{ page_csrf_token }}">
+                                                <input type="hidden" name="action" value="option_update">
+                                                <input type="hidden" name="list_key" value="{{ selected_list }}">
+                                                <input type="hidden" name="option_id" value="{{ opt.id }}">
+                                                <input type="hidden" name="is_active" value="{{ opt.is_active ? '1' : '0' }}">
+                                                <input type="text" class="form-control form-control-sm" name="name" value="{{ opt.name }}" required>
+                                            </form>
+                                        </td>
+                                        <td>
+                                            <input type="number" class="form-control form-control-sm" name="sort_order"
+                                                   value="{{ opt.sort_order }}" form="opt-form-{{ opt.id }}">
+                                        </td>
+                                        <td>
+                                            <span class="badge {{ opt.is_active ? 'bg-green-lt' : 'bg-secondary-lt' }}">
+                                                {{ opt.is_active ? 'Ativa' : 'Inativa' }}
+                                            </span>
+                                        </td>
+                                        <td class="text-end text-nowrap">
+                                            <button type="submit" form="opt-form-{{ opt.id }}" class="btn btn-sm btn-outline-primary" title="Salvar alterações">
+                                                <i class="ti ti-device-floppy"></i>
+                                            </button>
+
+                                            <form method="post" action="{{ config_url }}?tab=lists&list_key={{ selected_list }}" class="d-inline">
+                                                <input type="hidden" name="_glpi_csrf_token" value="{{ page_csrf_token }}">
+                                                <input type="hidden" name="action" value="option_toggle">
+                                                <input type="hidden" name="list_key" value="{{ selected_list }}">
+                                                <input type="hidden" name="option_id" value="{{ opt.id }}">
+                                                <button type="submit" class="btn btn-sm btn-outline-secondary"
+                                                        title="{{ opt.is_active ? 'Desativar opção' : 'Reativar opção' }}">
+                                                    <i class="ti {{ opt.is_active ? 'ti-eye-off' : 'ti-eye' }}"></i>
+                                                </button>
+                                            </form>
+
+                                            <form method="post" action="{{ config_url }}?tab=lists&list_key={{ selected_list }}" class="d-inline"
+                                                  onsubmit="return confirm('Remover esta opção permanentemente?');">
+                                                <input type="hidden" name="_glpi_csrf_token" value="{{ page_csrf_token }}">
+                                                <input type="hidden" name="action" value="option_delete">
+                                                <input type="hidden" name="list_key" value="{{ selected_list }}">
+                                                <input type="hidden" name="option_id" value="{{ opt.id }}">
+                                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Excluir (se não estiver em uso)">
+                                                    <i class="ti ti-trash"></i>
+                                                </button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+
+    {# Aba 3: Migração do Plugin Fields #}
+    {% if active_tab == 'migration' %}
+        <div class="row row-cards mb-3">
+            <div class="col-12 col-md-4">
+                <div class="card">
+                    <div class="card-body">
+                        <div class="text-secondary small">Registros encontrados no Fields</div>
+                        <div class="h2 mb-0 mt-1">{{ diagnosis.total_in_fields }}</div>
+                        <div class="text-secondary small mt-1">
+                            {% if diagnosis.available %}
+                                Tabela: <code>{{ diagnosis.source_table }}</code>
+                            {% else %}
+                                Tabela legada não encontrada neste banco
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-12 col-md-4">
+                <div class="card">
+                    <div class="card-body">
+                        <div class="text-secondary small">Registros já salvos no Gestão de Compras</div>
+                        <div class="h2 mb-0 mt-1">{{ diagnosis.already_in_buyinfo }}</div>
+                        <div class="text-secondary small mt-1">Tabela nativa <code>glpi_plugin_buyinfo_purchases</code></div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-12 col-md-4">
+                <div class="card">
+                    <div class="card-body">
+                        <div class="text-secondary small">Pendentes de importação</div>
+                        <div class="h2 mb-0 mt-1 {{ diagnosis.pending_import > 0 ? 'text-warning' : 'text-success' }}">
+                            {{ diagnosis.pending_import }}
+                        </div>
+                        <div class="text-secondary small mt-1">Chamados presentes no Fields e ainda ausentes no BuyInfo</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-header">
+                <h3 class="card-title">Importação do bloco “Informações da compra” (Plugin Fields)</h3>
+            </div>
+            <div class="card-body">
+                {% if not diagnosis.available %}
+                    <div class="alert alert-info mb-0">
+                        <i class="ti ti-info-circle me-2"></i>
+                        Nenhuma tabela do bloco <strong>Informações da compra</strong> do plugin Fields foi detectada neste banco de dados.
+                    </div>
+                {% else %}
+                    <p class="text-secondary">
+                        A rotina abaixo lê os registros já preenchidos no plugin Fields e converte para a estrutura nativa do <strong>Gestão de Compras</strong>:
+                    </p>
+                    <ul class="text-secondary small mb-3">
+                        <li><strong>Fornecedor</strong>, <strong>Local de uso</strong> e <strong>Aprovado por</strong> são vinculados automaticamente aos cadastros nativos do GLPI quando houver correspondência; caso contrário, o texto original é preservado no campo auxiliar sem perda de dados.</li>
+                        <li><strong>Dropdowns do Fields</strong> (Tipo, Aprovado, Nota fiscal, Envio financeiro, Entregue e Avaliações) são mapeados automaticamente para <em>Listas configuráveis</em>, criando opções faltantes quando necessário.</li>
+                        <li>Por padrão, chamados que já possuem dados lançados no Gestão de Compras são preservados (migração idempotente).</li>
+                    </ul>
+
+                    {% if config.last_migration_at %}
+                        <div class="alert alert-secondary py-2 px-3 small">
+                            <strong>Última execução:</strong> {{ config.last_migration_at|date('d/m/Y H:i:s') }} — {{ config.last_migration_summary }}
+                        </div>
+                    {% endif %}
+
+                    <form method="post" action="{{ config_url }}?tab=migration" class="mt-3">
+                        <input type="hidden" name="_glpi_csrf_token" value="{{ page_csrf_token }}">
+
+                        <div class="mb-3">
+                            <label class="form-check">
+                                <input class="form-check-input" type="checkbox" name="overwrite_existing" value="1">
+                                <span class="form-check-label">Sobrescrever registros que já existem no Gestão de Compras</span>
+                            </label>
+                        </div>
+
+                        <div class="d-flex flex-wrap gap-2">
+                            <button type="submit" name="action" value="migrate_dry_run" class="btn btn-outline-primary">
+                                <i class="ti ti-test-pipe me-1"></i>Simular migração (Dry-run)
+                            </button>
+                            <button type="submit" name="action" value="migrate_execute" class="btn btn-primary"
+                                    onclick="return confirm('Confirma a importação dos dados do plugin Fields para o Gestão de Compras?');">
+                                <i class="ti ti-database-import me-1"></i>Executar migração agora
+                            </button>
+                        </div>
+                    </form>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if migration_report %}
+            <div class="card border-{{ migration_report.dry_run ? 'info' : 'success' }}">
+                <div class="card-header">
+                    <h3 class="card-title">
+                        {{ migration_report.dry_run ? 'Resultado da simulação (nenhum dado foi gravado)' : 'Relatório da migração executada' }}
+                    </h3>
+                </div>
+                <div class="card-body">
+                    <div class="row g-3 text-center">
+                        <div class="col-6 col-md">
+                            <div class="h3 mb-0">{{ migration_report.processed }}</div>
+                            <div class="text-secondary small">Lidos no Fields</div>
+                        </div>
+                        <div class="col-6 col-md">
+                            <div class="h3 mb-0 text-success">{{ migration_report.imported }}</div>
+                            <div class="text-secondary small">{{ migration_report.dry_run ? 'Seriam importados' : 'Importados' }}</div>
+                        </div>
+                        <div class="col-6 col-md">
+                            <div class="h3 mb-0 text-primary">{{ migration_report.updated }}</div>
+                            <div class="text-secondary small">{{ migration_report.dry_run ? 'Seriam atualizados' : 'Atualizados' }}</div>
+                        </div>
+                        <div class="col-6 col-md">
+                            <div class="h3 mb-0 text-secondary">{{ migration_report.skipped_existing }}</div>
+                            <div class="text-secondary small">Já existentes (pulados)</div>
+                        </div>
+                        <div class="col-6 col-md">
+                            <div class="h3 mb-0 text-info">{{ migration_report.options_created }}</div>
+                            <div class="text-secondary small">{{ migration_report.dry_run ? 'Opções a criar' : 'Opções criadas' }}</div>
+                        </div>
+                    </div>
+
+                    {% if migration_report.skipped_missing_ticket > 0 %}
+                        <div class="text-secondary small mt-3">
+                            {{ migration_report.skipped_missing_ticket }} registro(s) ignorado(s) porque o chamado associado não existe mais em <code>glpi_tickets</code>.
+                        </div>
+                    {% endif %}
+
+                    {% if migration_report.warnings is not empty %}
+                        <div class="alert alert-warning mt-3 mb-0">
+                            <strong>Avisos:</strong>
+                            <ul class="mb-0 mt-1 small">
+                                {% for warn in migration_report.warnings %}
+                                    <li>{{ warn }}</li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        {% endif %}
+    {% endif %}
+</div>

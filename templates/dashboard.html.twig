@@ -1,0 +1,353 @@
+<link rel="stylesheet" href="{{ css_url }}">
+
+<div class="container-xl buyinfo-dashboard"
+     data-ajax-url="{{ ajax_purchase_url }}"
+     data-csrf-token="{{ csrf_token }}"
+     data-can-edit="{{ can_edit ? '1' : '0' }}">
+
+    <div class="page-header d-print-none">
+        <div class="row align-items-center g-2">
+            <div class="col">
+                <h2 class="page-title">
+                    <i class="ti ti-shopping-bag me-2 text-primary"></i>Gestão de Compras
+                </h2>
+                <div class="text-secondary mt-1">
+                    Selecione um chamado na lista para preencher ou atualizar os dados da compra diretamente.
+                </div>
+            </div>
+            <div class="col-auto d-flex gap-2">
+                {% if can_config %}
+                    <a class="btn btn-outline-secondary" href="{{ config_url }}">
+                        <i class="ti ti-settings me-1"></i>Configurações
+                    </a>
+                {% endif %}
+                <a class="btn btn-outline-primary" href="{{ export_url }}">
+                    <i class="ti ti-file-spreadsheet me-1"></i>Exportar CSV
+                </a>
+            </div>
+        </div>
+    </div>
+
+    {# Filtros #}
+    <div class="card mt-3 d-print-none">
+        <div class="card-body">
+            <form method="get" class="row g-3 align-items-end" id="buyinfo-filters">
+                <div class="col-12 col-md-2">
+                    <label class="form-label">Competência</label>
+                    <input class="form-control" type="month" name="competencia" value="{{ query.competencia ?? '' }}">
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label">Abertura inicial</label>
+                    <input class="form-control" type="date" name="data_inicio" value="{{ query.data_inicio ?? '' }}">
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label">Abertura final</label>
+                    <input class="form-control" type="date" name="data_fim" value="{{ query.data_fim ?? '' }}">
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label">Aprovação inicial</label>
+                    <input class="form-control" type="date" name="data_aprovacao_inicio" value="{{ query.data_aprovacao_inicio ?? '' }}">
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label">Aprovação final</label>
+                    <input class="form-control" type="date" name="data_aprovacao_fim" value="{{ query.data_aprovacao_fim ?? '' }}">
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label">Status chamado</label>
+                    <select class="form-select" name="status">
+                        <option value="">Todos</option>
+                        {% for id, label in statuses %}
+                            <option value="{{ id }}" {{ (query.status ?? '') == (id ~ '') ? 'selected' : '' }}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-6 col-md-2">
+                    <label class="form-label">Preenchimento</label>
+                    <select class="form-select" name="situacao">
+                        <option value="">Todos</option>
+                        <option value="empty" {{ (query.situacao ?? '') == 'empty' ? 'selected' : '' }}>Pendente</option>
+                        <option value="partial" {{ (query.situacao ?? '') == 'partial' ? 'selected' : '' }}>Em andamento</option>
+                        <option value="complete" {{ (query.situacao ?? '') == 'complete' ? 'selected' : '' }}>Completo</option>
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label">Unidade de destino</label>
+                    <select class="form-select" name="unidade_destino">
+                        <option value="">Todas</option>
+                        {% for unit in available_units %}
+                            <option value="{{ unit }}" {{ selected_unit == unit ? 'selected' : '' }}>{{ unit }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-12 col-sm-6 col-md-2">
+                    <label class="form-label">Local de uso</label>
+                    <select class="form-select" name="local">
+                        <option value="">Todos</option>
+                        {% for loc in available_locations %}
+                            <option value="{{ loc }}" {{ (query.local ?? '') == loc ? 'selected' : '' }}>{{ loc }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-12 col-sm-6 col-md-2">
+                    <label class="form-label">Fornecedor</label>
+                    <input class="form-control" name="fornecedor" value="{{ query.fornecedor ?? '' }}" placeholder="Nome do fornecedor">
+                </div>
+                <div class="col-12 col-md-2">
+                    <label class="form-label">Busca rápida</label>
+                    <div class="input-icon">
+                        <span class="input-icon-addon"><i class="ti ti-search"></i></span>
+                        <input id="buyinfo-search" class="form-control" type="search" placeholder="Chamado, item...">
+                    </div>
+                </div>
+                <div class="col-auto d-flex gap-2">
+                    <button class="btn btn-primary" type="submit">
+                        <i class="ti ti-filter me-1"></i>Aplicar
+                    </button>
+                    <a class="btn btn-ghost-secondary" href="{{ dashboard_url }}">
+                        <i class="ti ti-x me-1"></i>Limpar
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    {% if error %}
+        <div class="alert alert-danger mt-3">
+            <i class="ti ti-alert-circle me-2"></i>{{ error }}
+        </div>
+    {% endif %}
+
+    {# KPIs #}
+    <div class="row row-cards mt-1">
+        <div class="col-6 col-md-4 col-xl">
+            <div class="card h-100">
+                <div class="card-body d-flex align-items-center">
+                    <span class="avatar bg-blue-lt me-3"><i class="ti ti-ticket"></i></span>
+                    <div class="min-w-0">
+                        <div class="h2 mb-0 text-truncate" data-kpi="count">{{ totals.count }}</div>
+                        <div class="fw-medium">Solicitações</div>
+                        <div class="text-secondary small">Registros no período</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-4 col-xl">
+            <div class="card h-100">
+                <div class="card-body d-flex align-items-center">
+                    <span class="avatar bg-yellow-lt me-3"><i class="ti ti-edit"></i></span>
+                    <div class="min-w-0">
+                        <div class="h2 mb-0 text-truncate" data-kpi="pending">{{ totals.pending }}</div>
+                        <div class="fw-medium">Pendentes</div>
+                        <div class="text-secondary small">Sem dados lançados</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-4 col-xl">
+            <div class="card h-100">
+                <div class="card-body d-flex align-items-center">
+                    <span class="avatar bg-azure-lt me-3"><i class="ti ti-currency-real"></i></span>
+                    <div class="min-w-0">
+                        <div class="h2 mb-0 text-truncate" data-kpi="initial">R$ {{ totals.initial|number_format(2, ',', '.') }}</div>
+                        <div class="fw-medium">Valor inicial</div>
+                        <div class="text-secondary small">Antes da negociação</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-4 col-xl">
+            <div class="card h-100">
+                <div class="card-body d-flex align-items-center">
+                    <span class="avatar bg-indigo-lt me-3"><i class="ti ti-receipt"></i></span>
+                    <div class="min-w-0">
+                        <div class="h2 mb-0 text-truncate" data-kpi="negotiated">R$ {{ totals.negotiated|number_format(2, ',', '.') }}</div>
+                        <div class="fw-medium">Valor negociado</div>
+                        <div class="text-secondary small">Após negociação</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-4 col-xl">
+            <div class="card h-100">
+                <div class="card-body d-flex align-items-center">
+                    <span class="avatar bg-green-lt me-3"><i class="ti ti-trending-down"></i></span>
+                    <div class="min-w-0">
+                        <div class="h2 mb-0 text-truncate" data-kpi="discount">R$ {{ totals.discount|number_format(2, ',', '.') }}</div>
+                        <div class="fw-medium">Economia obtida</div>
+                        <div class="text-secondary small">Diferença negociada</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-4 col-xl">
+            <div class="card h-100">
+                <div class="card-body d-flex align-items-center">
+                    <span class="avatar bg-teal-lt me-3"><i class="ti ti-circle-check"></i></span>
+                    <div class="min-w-0">
+                        <div class="h2 mb-0 text-truncate" data-kpi="approved">{{ totals.approved }}</div>
+                        <div class="fw-medium">Aprovadas</div>
+                        <div class="text-secondary small">Com data de aprovação</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {# Tabela principal #}
+    <div class="card mt-3 buyinfo-grid-card">
+        <div class="card-header">
+            <div>
+                <h3 class="card-title">Solicitações de compras</h3>
+                <div class="text-secondary small">
+                    <span id="buyinfo-visible-count">{{ tickets|length }}</span> registro(s) • Clique em uma linha para {{ can_edit ? 'preencher ou editar' : 'visualizar' }} os dados
+                </div>
+            </div>
+            <div class="ms-auto text-secondary small d-none d-md-flex align-items-center">
+                <i class="ti ti-arrows-move-horizontal me-1"></i>Role para visualizar todas as colunas
+            </div>
+        </div>
+        <div class="table-responsive buyinfo-grid-scroll">
+            <table class="table table-vcenter card-table table-hover" id="buyinfo-table">
+                <thead>
+                    <tr>
+                        <th>Chamado</th>
+                        <th>Ação</th>
+                        <th>Dados</th>
+                        <th>Abertura</th>
+                        <th>Status</th>
+                        <th>Item</th>
+                        <th>Tipo</th>
+                        <th>Unidade de destino</th>
+                        <th>Local de uso</th>
+                        <th>Fornecedor</th>
+                        <th>Compra</th>
+                        <th>Aprovação</th>
+                        <th>Inicial</th>
+                        <th>Negociado</th>
+                        <th>Economia</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if tickets is empty and not error %}
+                        <tr class="buyinfo-empty">
+                            <td colspan="15" class="text-center text-secondary py-5">
+                                <i class="ti ti-shopping-bag-x fs-1 d-block mb-2"></i>
+                                Nenhuma solicitação encontrada para os filtros informados.
+                            </td>
+                        </tr>
+                    {% endif %}
+
+                    {% for ticket in tickets %}
+                        {% set p = ticket.purchase %}
+                        {% set c = ticket.completion %}
+                        <tr class="buyinfo-row"
+                            data-ticket-id="{{ ticket.id }}"
+                            data-completion="{{ c.code }}"
+                            data-initial="{{ p.initial_value is not null ? p.initial_value : '' }}"
+                            data-negotiated="{{ p.negotiated_value is not null ? p.negotiated_value : '' }}"
+                            data-discount="{{ p.discount_value is not null ? p.discount_value : '' }}"
+                            data-approved="{{ p.approval_date ? '1' : '0' }}">
+                            <td>
+                                <a class="fw-bold buyinfo-ticket-link" href="{{ ticket.ticket_url }}" title="Abrir chamado no GLPI">
+                                    #{{ ticket.id }}
+                                </a>
+                                <div class="text-secondary small buyinfo-ticket-name" title="{{ ticket.name }}">
+                                    {{ ticket.name }}
+                                </div>
+                            </td>
+                            <td class="text-nowrap">
+                                <button type="button"
+                                        class="btn btn-sm {{ c.code == 'empty' ? 'btn-primary' : 'btn-outline-primary' }} buyinfo-open-btn"
+                                        data-ticket-id="{{ ticket.id }}">
+                                    <i class="ti {{ can_edit ? (c.code == 'empty' ? 'ti-plus' : 'ti-edit') : 'ti-eye' }} me-1"></i>
+                                    {{ can_edit ? (c.code == 'empty' ? 'Preencher' : 'Editar') : 'Detalhes' }}
+                                </button>
+                            </td>
+                            <td data-col="completion">
+                                <span class="badge {{ c.badge }}">{{ c.label }}</span>
+                            </td>
+                            <td class="text-nowrap">
+                                {{ ticket.date_creation ? ticket.date_creation|date('d/m/Y H:i') : '—' }}
+                            </td>
+                            <td>
+                                <span class="badge {{ status_badges[ticket.status] ?? 'bg-secondary-lt' }}">
+                                    {{ ticket.status_name }}
+                                </span>
+                            </td>
+                            <td data-col="item_name">{{ p.item_name ?: '—' }}</td>
+                            <td data-col="tipo_label">{{ p.tipo_label ?: '—' }}</td>
+                            <td>{{ ticket.unidade_destino ?: '—' }}</td>
+                            <td data-col="local_label">{{ p.local_label ?: '—' }}</td>
+                            <td data-col="fornecedor_label">{{ p.fornecedor_label ?: '—' }}</td>
+                            <td class="text-nowrap" data-col="purchase_date">
+                                {{ p.purchase_date ? p.purchase_date|date('d/m/Y') : '—' }}
+                            </td>
+                            <td class="text-nowrap" data-col="approval_date">
+                                {{ p.approval_date ? p.approval_date|date('d/m/Y') : '—' }}
+                            </td>
+                            <td class="text-nowrap" data-col="initial_value">
+                                {{ p.initial_value is not null ? 'R$ ' ~ p.initial_value|number_format(2, ',', '.') : '—' }}
+                            </td>
+                            <td class="text-nowrap fw-medium" data-col="negotiated_value">
+                                {{ p.negotiated_value is not null ? 'R$ ' ~ p.negotiated_value|number_format(2, ',', '.') : '—' }}
+                            </td>
+                            <td class="text-nowrap fw-bold {{ p.discount_value is not null and p.discount_value < 0 ? 'text-danger' : 'text-success' }}" data-col="discount_value">
+                                {{ p.discount_value is not null ? 'R$ ' ~ p.discount_value|number_format(2, ',', '.') : '—' }}
+                            </td>
+                        </tr>
+                    {% endfor %}
+
+                    <tr id="buyinfo-no-search" hidden>
+                        <td colspan="15" class="text-center text-secondary py-5">
+                            Nenhum registro corresponde à busca rápida.
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+{# Drawer lateral (Offcanvas) para preenchimento / edição #}
+<div class="buyinfo-drawer-backdrop" id="buyinfo-drawer-backdrop" hidden></div>
+<aside class="buyinfo-drawer" id="buyinfo-drawer" aria-hidden="true" role="dialog" aria-labelledby="buyinfo-drawer-title">
+    <div class="buyinfo-drawer-header">
+        <div class="d-flex align-items-center gap-2 min-w-0">
+            <span class="avatar avatar-sm bg-primary-lt text-primary">
+                <i class="ti ti-shopping-bag"></i>
+            </span>
+            <div class="min-w-0">
+                <h3 class="mb-0 text-truncate" id="buyinfo-drawer-title">Informações da Compra</h3>
+                <div class="d-flex align-items-center gap-2 small text-secondary" id="buyinfo-drawer-subtitle"></div>
+            </div>
+        </div>
+        <button type="button" class="btn-close" id="buyinfo-drawer-close" aria-label="Fechar"></button>
+    </div>
+
+    <form id="buyinfo-drawer-form" class="buyinfo-drawer-form">
+        <div class="buyinfo-drawer-body" id="buyinfo-drawer-body">
+            <div class="text-center py-5 text-secondary">
+                <div class="spinner-border text-primary mb-2" role="status"></div>
+                <div>Carregando informações do chamado...</div>
+            </div>
+        </div>
+
+        <div class="buyinfo-drawer-alert px-3" id="buyinfo-drawer-alert" hidden></div>
+
+        <div class="buyinfo-drawer-footer">
+            <button type="button" class="btn btn-ghost-secondary" id="buyinfo-drawer-cancel">
+                Fechar
+            </button>
+            {% if can_edit %}
+                <button type="submit" class="btn btn-primary" id="buyinfo-drawer-save">
+                    <i class="ti ti-device-floppy me-1"></i>Salvar informações
+                </button>
+            {% endif %}
+        </div>
+    </form>
+</aside>
+
+<div class="buyinfo-toast-container" id="buyinfo-toast-container" aria-live="polite"></div>
+
+<script src="{{ js_url }}"></script>

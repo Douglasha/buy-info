@@ -1,0 +1,27 @@
+{
+  "name": "unimed/buyinfo",
+  "description": "Gestão nativa de informações de compras para chamados no GLPI",
+  "type": "glpi-plugin",
+  "license": "GPL-3.0-or-later",
+  "homepage": "https://github.com/Douglasha/buy-info",
+  "support": {
+    "issues": "https://github.com/Douglasha/buy-info/issues",
+    "source": "https://github.com/Douglasha/buy-info",
+    "docs": "https://github.com/Douglasha/buy-info/blob/main/README.md"
+  },
+  "authors": [
+    {
+      "name": "Douglas Amaral",
+      "email": "douglas.henriqueamaral@gmail.com",
+      "role": "Autor"
+    }
+  ],
+  "require": {
+    "php": ">=8.2"
+  },
+  "autoload": {
+    "psr-4": {
+      "GlpiPlugin\\Buyinfo\\": "src/"
+    }
+  }
+}

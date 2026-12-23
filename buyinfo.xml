@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<root>
+  <name>Gestão de Compras</name>
+  <key>buyinfo</key>
+  <state>stable</state>
+  <description>
+    <short>Gestão e lançamento nativo das informações de compras dos chamados no GLPI.</short>
+    <long>Elimina a dependência de campos adicionais externos, oferecendo painel consolidado, preenchimento direto em drawer lateral na lista de chamados, aba sincronizada no chamado, listas configuráveis, exportação CSV e migração do plugin Fields.</long>
+  </description>
+  <homepage>https://github.com/Douglasha/buy-info</homepage>
+  <download>https://github.com/Douglasha/buy-info/releases</download>
+  <issues>https://github.com/Douglasha/buy-info/issues</issues>
+  <readme>https://github.com/Douglasha/buy-info/blob/main/README.md</readme>
+  <authors>
+    <author>Douglas Amaral</author>
+  </authors>
+  <versions>
+    <version>
+      <num>1.0.0</num>
+      <compatibility>&gt;=10.0.0 &lt;12.0.0</compatibility>
+    </version>
+  </versions>
+  <langs>
+    <lang>pt_BR</lang>
+  </langs>
+  <license>GPLv3+</license>
+</root>
