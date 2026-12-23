@@ -16,6 +16,10 @@
   </authors>
   <versions>
     <version>
+      <num>1.0.1</num>
+      <compatibility>&gt;=10.0.0 &lt;12.0.0</compatibility>
+    </version>
+    <version>
       <num>1.0.0</num>
       <compatibility>&gt;=10.0.0 &lt;12.0.0</compatibility>
     </version>
