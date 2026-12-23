@@ -67,7 +67,7 @@ final class RequestParameters
             $competencia = null;
         }
 
-        if ($situacao !== null && !in_array($situacao, ['empty', 'partial', 'complete'], true)) {
+        if ($situacao !== null && !in_array($situacao, ['empty', 'partial', 'complete', 'finalized'], true)) {
             $situacao = null;
         }
 

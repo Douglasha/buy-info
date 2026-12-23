@@ -1,7 +1,9 @@
 {% set p = context.purchase %}
 {% set t = context.ticket %}
 {% set lists = context.lists %}
-{% set disabledAttr = can_edit ? '' : 'disabled' %}
+{% set isFinalized = context.is_finalized ?? false %}
+{% set isEditable = can_edit and not isFinalized %}
+{% set disabledAttr = isEditable ? '' : 'disabled' %}
 
 <div class="buyinfo-form-body" data-buyinfo-form-scope>
     {% if mode == 'drawer' %}
@@ -26,7 +28,21 @@
         </div>
     {% endif %}
 
-    {% if not can_edit %}
+    {% if isFinalized %}
+        <div class="alert alert-success py-2 px-3 mb-3 small d-flex align-items-center gap-2">
+            <i class="ti ti-lock-check fs-3"></i>
+            <div>
+                <strong>Lançamento finalizado</strong>
+                {% if context.audit.finalized_at %}
+                    em {{ context.audit.finalized_at|date('d/m/Y H:i') }}
+                    {% if context.audit.finalized_by %} por {{ context.audit.finalized_by }}{% endif %}
+                {% endif %}.
+                {% if can_edit %}
+                    Os campos estão bloqueados — clique em <strong>Reabrir para edição</strong> caso precise corrigir alguma informação.
+                {% endif %}
+            </div>
+        </div>
+    {% elseif not can_edit %}
         <div class="alert alert-info py-2 px-3 mb-3 small">
             <i class="ti ti-lock me-1"></i>Modo somente leitura. Seu perfil não possui permissão para editar informações de compras.
         </div>
@@ -60,7 +76,7 @@
             <div class="col-12 col-md-6">
                 <div class="d-flex justify-content-between align-items-center">
                     <label class="form-label mb-1">Local de uso</label>
-                    {% if can_edit %}
+                    {% if isEditable %}
                         <button type="button" class="btn btn-link btn-sm p-0 small buyinfo-toggle-custom"
                                 data-target="location_custom_wrap">
                             {{ p.location_custom ? 'Ocultar texto livre' : 'Outro local' }}
@@ -84,7 +100,7 @@
             <div class="col-12 col-md-6">
                 <div class="d-flex justify-content-between align-items-center">
                     <label class="form-label mb-1">Fornecedor</label>
-                    {% if can_edit %}
+                    {% if isEditable %}
                         <button type="button" class="btn btn-link btn-sm p-0 small buyinfo-toggle-custom"
                                 data-target="supplier_custom_wrap">
                             {{ p.supplier_custom ? 'Ocultar texto livre' : 'Não cadastrado' }}
@@ -187,7 +203,7 @@
             <div class="col-12 col-md-4">
                 <div class="d-flex justify-content-between align-items-center">
                     <label class="form-label mb-1">Aprovado por</label>
-                    {% if can_edit %}
+                    {% if isEditable %}
                         <button type="button" class="btn btn-link btn-sm p-0 small buyinfo-toggle-custom"
                                 data-target="approved_by_custom_wrap">
                             {{ p.approved_by_custom ? 'Ocultar' : 'Outro' }}

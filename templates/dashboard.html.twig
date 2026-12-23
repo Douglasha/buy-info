@@ -1,6 +1,6 @@
 <link rel="stylesheet" href="{{ css_url }}">
 
-<div class="container-xl buyinfo-dashboard"
+<div class="container-fluid px-3 px-lg-4 buyinfo-dashboard"
      data-ajax-url="{{ ajax_purchase_url }}"
      data-csrf-token="{{ csrf_token }}"
      data-can-edit="{{ can_edit ? '1' : '0' }}">
@@ -29,32 +29,32 @@
     </div>
 
     {# Filtros #}
-    <div class="card mt-3 d-print-none">
-        <div class="card-body">
-            <form method="get" class="row g-3 align-items-end" id="buyinfo-filters">
-                <div class="col-12 col-md-2">
-                    <label class="form-label">Competência</label>
-                    <input class="form-control" type="month" name="competencia" value="{{ query.competencia ?? '' }}">
+    <div class="card mt-2 d-print-none">
+        <div class="card-body py-2 px-3">
+            <form method="get" class="row g-2 align-items-end" id="buyinfo-filters">
+                <div class="col-6 col-sm-4 col-md-2">
+                    <label class="form-label mb-1 small">Competência</label>
+                    <input class="form-control form-control-sm" type="month" name="competencia" value="{{ query.competencia ?? '' }}">
                 </div>
-                <div class="col-6 col-md-2">
-                    <label class="form-label">Abertura inicial</label>
-                    <input class="form-control" type="date" name="data_inicio" value="{{ query.data_inicio ?? '' }}">
+                <div class="col-6 col-sm-4 col-md-2">
+                    <label class="form-label mb-1 small">Abertura inicial</label>
+                    <input class="form-control form-control-sm" type="date" name="data_inicio" value="{{ query.data_inicio ?? '' }}">
                 </div>
-                <div class="col-6 col-md-2">
-                    <label class="form-label">Abertura final</label>
-                    <input class="form-control" type="date" name="data_fim" value="{{ query.data_fim ?? '' }}">
+                <div class="col-6 col-sm-4 col-md-2">
+                    <label class="form-label mb-1 small">Abertura final</label>
+                    <input class="form-control form-control-sm" type="date" name="data_fim" value="{{ query.data_fim ?? '' }}">
                 </div>
-                <div class="col-6 col-md-2">
-                    <label class="form-label">Aprovação inicial</label>
-                    <input class="form-control" type="date" name="data_aprovacao_inicio" value="{{ query.data_aprovacao_inicio ?? '' }}">
+                <div class="col-6 col-sm-4 col-md-2">
+                    <label class="form-label mb-1 small">Aprovação inicial</label>
+                    <input class="form-control form-control-sm" type="date" name="data_aprovacao_inicio" value="{{ query.data_aprovacao_inicio ?? '' }}">
                 </div>
-                <div class="col-6 col-md-2">
-                    <label class="form-label">Aprovação final</label>
-                    <input class="form-control" type="date" name="data_aprovacao_fim" value="{{ query.data_aprovacao_fim ?? '' }}">
+                <div class="col-6 col-sm-4 col-md-2">
+                    <label class="form-label mb-1 small">Aprovação final</label>
+                    <input class="form-control form-control-sm" type="date" name="data_aprovacao_fim" value="{{ query.data_aprovacao_fim ?? '' }}">
                 </div>
-                <div class="col-6 col-md-2">
-                    <label class="form-label">Status chamado</label>
-                    <select class="form-select" name="status">
+                <div class="col-6 col-sm-4 col-md-2">
+                    <label class="form-label mb-1 small">Status chamado</label>
+                    <select class="form-select form-select-sm" name="status">
                         <option value="">Todos</option>
                         {% for id, label in statuses %}
                             <option value="{{ id }}" {{ (query.status ?? '') == (id ~ '') ? 'selected' : '' }}>{{ label }}</option>
@@ -62,49 +62,50 @@
                     </select>
                 </div>
 
-                <div class="col-6 col-md-2">
-                    <label class="form-label">Preenchimento</label>
-                    <select class="form-select" name="situacao">
+                <div class="col-6 col-sm-4 col-md-2">
+                    <label class="form-label mb-1 small">Preenchimento</label>
+                    <select class="form-select form-select-sm" name="situacao">
                         <option value="">Todos</option>
                         <option value="empty" {{ (query.situacao ?? '') == 'empty' ? 'selected' : '' }}>Pendente</option>
                         <option value="partial" {{ (query.situacao ?? '') == 'partial' ? 'selected' : '' }}>Em andamento</option>
                         <option value="complete" {{ (query.situacao ?? '') == 'complete' ? 'selected' : '' }}>Completo</option>
+                        <option value="finalized" {{ (query.situacao ?? '') == 'finalized' ? 'selected' : '' }}>Finalizado</option>
                     </select>
                 </div>
-                <div class="col-6 col-md-2">
-                    <label class="form-label">Unidade de destino</label>
-                    <select class="form-select" name="unidade_destino">
+                <div class="col-6 col-sm-4 col-md-2">
+                    <label class="form-label mb-1 small">Unidade de destino</label>
+                    <select class="form-select form-select-sm" name="unidade_destino">
                         <option value="">Todas</option>
                         {% for unit in available_units %}
                             <option value="{{ unit }}" {{ selected_unit == unit ? 'selected' : '' }}>{{ unit }}</option>
                         {% endfor %}
                     </select>
                 </div>
-                <div class="col-12 col-sm-6 col-md-2">
-                    <label class="form-label">Local de uso</label>
-                    <select class="form-select" name="local">
+                <div class="col-6 col-sm-4 col-md-2">
+                    <label class="form-label mb-1 small">Local de uso</label>
+                    <select class="form-select form-select-sm" name="local">
                         <option value="">Todos</option>
                         {% for loc in available_locations %}
                             <option value="{{ loc }}" {{ (query.local ?? '') == loc ? 'selected' : '' }}>{{ loc }}</option>
                         {% endfor %}
                     </select>
                 </div>
-                <div class="col-12 col-sm-6 col-md-2">
-                    <label class="form-label">Fornecedor</label>
-                    <input class="form-control" name="fornecedor" value="{{ query.fornecedor ?? '' }}" placeholder="Nome do fornecedor">
+                <div class="col-6 col-sm-4 col-md-2">
+                    <label class="form-label mb-1 small">Fornecedor</label>
+                    <input class="form-control form-control-sm" name="fornecedor" value="{{ query.fornecedor ?? '' }}" placeholder="Nome do fornecedor">
                 </div>
-                <div class="col-12 col-md-2">
-                    <label class="form-label">Busca rápida</label>
+                <div class="col-12 col-sm-4 col-md-2">
+                    <label class="form-label mb-1 small">Busca rápida</label>
                     <div class="input-icon">
                         <span class="input-icon-addon"><i class="ti ti-search"></i></span>
-                        <input id="buyinfo-search" class="form-control" type="search" placeholder="Chamado, item...">
+                        <input id="buyinfo-search" class="form-control form-control-sm" type="search" placeholder="Chamado, item...">
                     </div>
                 </div>
-                <div class="col-auto d-flex gap-2">
-                    <button class="btn btn-primary" type="submit">
+                <div class="col-12 col-sm-4 col-md-2 d-flex gap-2">
+                    <button class="btn btn-sm btn-primary flex-fill" type="submit">
                         <i class="ti ti-filter me-1"></i>Aplicar
                     </button>
-                    <a class="btn btn-ghost-secondary" href="{{ dashboard_url }}">
+                    <a class="btn btn-sm btn-ghost-secondary" href="{{ dashboard_url }}">
                         <i class="ti ti-x me-1"></i>Limpar
                     </a>
                 </div>
@@ -119,14 +120,14 @@
     {% endif %}
 
     {# KPIs #}
-    <div class="row row-cards mt-1">
+    <div class="row row-cards g-2 mt-1 buyinfo-kpis">
         <div class="col-6 col-md-4 col-xl">
             <div class="card h-100">
-                <div class="card-body d-flex align-items-center">
+                <div class="card-body py-2 px-3 d-flex align-items-center">
                     <span class="avatar bg-blue-lt me-3"><i class="ti ti-ticket"></i></span>
                     <div class="min-w-0">
-                        <div class="h2 mb-0 text-truncate" data-kpi="count">{{ totals.count }}</div>
-                        <div class="fw-medium">Solicitações</div>
+                        <div class="h3 mb-0 text-truncate" data-kpi="count">{{ totals.count }}</div>
+                        <div class="fw-medium small">Solicitações</div>
                         <div class="text-secondary small">Registros no período</div>
                     </div>
                 </div>
@@ -134,11 +135,11 @@
         </div>
         <div class="col-6 col-md-4 col-xl">
             <div class="card h-100">
-                <div class="card-body d-flex align-items-center">
+                <div class="card-body py-2 px-3 d-flex align-items-center">
                     <span class="avatar bg-yellow-lt me-3"><i class="ti ti-edit"></i></span>
                     <div class="min-w-0">
-                        <div class="h2 mb-0 text-truncate" data-kpi="pending">{{ totals.pending }}</div>
-                        <div class="fw-medium">Pendentes</div>
+                        <div class="h3 mb-0 text-truncate" data-kpi="pending">{{ totals.pending }}</div>
+                        <div class="fw-medium small">Pendentes</div>
                         <div class="text-secondary small">Sem dados lançados</div>
                     </div>
                 </div>
@@ -146,11 +147,11 @@
         </div>
         <div class="col-6 col-md-4 col-xl">
             <div class="card h-100">
-                <div class="card-body d-flex align-items-center">
+                <div class="card-body py-2 px-3 d-flex align-items-center">
                     <span class="avatar bg-azure-lt me-3"><i class="ti ti-currency-real"></i></span>
                     <div class="min-w-0">
-                        <div class="h2 mb-0 text-truncate" data-kpi="initial">R$ {{ totals.initial|number_format(2, ',', '.') }}</div>
-                        <div class="fw-medium">Valor inicial</div>
+                        <div class="h3 mb-0 text-truncate" data-kpi="initial">R$ {{ totals.initial|number_format(2, ',', '.') }}</div>
+                        <div class="fw-medium small">Valor inicial</div>
                         <div class="text-secondary small">Antes da negociação</div>
                     </div>
                 </div>
@@ -158,11 +159,11 @@
         </div>
         <div class="col-6 col-md-4 col-xl">
             <div class="card h-100">
-                <div class="card-body d-flex align-items-center">
+                <div class="card-body py-2 px-3 d-flex align-items-center">
                     <span class="avatar bg-indigo-lt me-3"><i class="ti ti-receipt"></i></span>
                     <div class="min-w-0">
-                        <div class="h2 mb-0 text-truncate" data-kpi="negotiated">R$ {{ totals.negotiated|number_format(2, ',', '.') }}</div>
-                        <div class="fw-medium">Valor negociado</div>
+                        <div class="h3 mb-0 text-truncate" data-kpi="negotiated">R$ {{ totals.negotiated|number_format(2, ',', '.') }}</div>
+                        <div class="fw-medium small">Valor negociado</div>
                         <div class="text-secondary small">Após negociação</div>
                     </div>
                 </div>
@@ -170,11 +171,11 @@
         </div>
         <div class="col-6 col-md-4 col-xl">
             <div class="card h-100">
-                <div class="card-body d-flex align-items-center">
+                <div class="card-body py-2 px-3 d-flex align-items-center">
                     <span class="avatar bg-green-lt me-3"><i class="ti ti-trending-down"></i></span>
                     <div class="min-w-0">
-                        <div class="h2 mb-0 text-truncate" data-kpi="discount">R$ {{ totals.discount|number_format(2, ',', '.') }}</div>
-                        <div class="fw-medium">Economia obtida</div>
+                        <div class="h3 mb-0 text-truncate" data-kpi="discount">R$ {{ totals.discount|number_format(2, ',', '.') }}</div>
+                        <div class="fw-medium small">Economia obtida</div>
                         <div class="text-secondary small">Diferença negociada</div>
                     </div>
                 </div>
@@ -182,11 +183,11 @@
         </div>
         <div class="col-6 col-md-4 col-xl">
             <div class="card h-100">
-                <div class="card-body d-flex align-items-center">
+                <div class="card-body py-2 px-3 d-flex align-items-center">
                     <span class="avatar bg-teal-lt me-3"><i class="ti ti-circle-check"></i></span>
                     <div class="min-w-0">
-                        <div class="h2 mb-0 text-truncate" data-kpi="approved">{{ totals.approved }}</div>
-                        <div class="fw-medium">Aprovadas</div>
+                        <div class="h3 mb-0 text-truncate" data-kpi="approved">{{ totals.approved }}</div>
+                        <div class="fw-medium small">Aprovadas</div>
                         <div class="text-secondary small">Com data de aprovação</div>
                     </div>
                 </div>
@@ -195,7 +196,7 @@
     </div>
 
     {# Tabela principal #}
-    <div class="card mt-3 buyinfo-grid-card">
+    <div class="card mt-2 buyinfo-grid-card">
         <div class="card-header">
             <div>
                 <h3 class="card-title">Solicitações de compras</h3>
@@ -258,10 +259,10 @@
                             </td>
                             <td class="text-nowrap">
                                 <button type="button"
-                                        class="btn btn-sm {{ c.code == 'empty' ? 'btn-primary' : 'btn-outline-primary' }} buyinfo-open-btn"
+                                        class="btn btn-sm {{ c.code == 'finalized' ? 'btn-outline-success' : (c.code == 'empty' ? 'btn-primary' : 'btn-outline-primary') }} buyinfo-open-btn"
                                         data-ticket-id="{{ ticket.id }}">
-                                    <i class="ti {{ can_edit ? (c.code == 'empty' ? 'ti-plus' : 'ti-edit') : 'ti-eye' }} me-1"></i>
-                                    {{ can_edit ? (c.code == 'empty' ? 'Preencher' : 'Editar') : 'Detalhes' }}
+                                    <i class="ti {{ c.code == 'finalized' ? 'ti-lock-check' : (can_edit ? (c.code == 'empty' ? 'ti-plus' : 'ti-edit') : 'ti-eye') }} me-1"></i>
+                                    {{ c.code == 'finalized' ? 'Finalizado' : (can_edit ? (c.code == 'empty' ? 'Preencher' : 'Editar') : 'Detalhes') }}
                                 </button>
                             </td>
                             <td data-col="completion">
@@ -336,12 +337,18 @@
         <div class="buyinfo-drawer-alert px-3" id="buyinfo-drawer-alert" hidden></div>
 
         <div class="buyinfo-drawer-footer">
-            <button type="button" class="btn btn-ghost-secondary" id="buyinfo-drawer-cancel">
+            <button type="button" class="btn btn-ghost-secondary me-auto" id="buyinfo-drawer-cancel">
                 Fechar
             </button>
             {% if can_edit %}
-                <button type="submit" class="btn btn-primary" id="buyinfo-drawer-save">
-                    <i class="ti ti-device-floppy me-1"></i>Salvar informações
+                <button type="button" class="btn btn-outline-warning" id="buyinfo-drawer-reopen" hidden>
+                    <i class="ti ti-lock-open me-1"></i>Reabrir para edição
+                </button>
+                <button type="submit" class="btn btn-primary" id="buyinfo-drawer-save" data-action="save">
+                    <i class="ti ti-device-floppy me-1"></i>Salvar
+                </button>
+                <button type="button" class="btn btn-success" id="buyinfo-drawer-finalize" data-action="finalize">
+                    <i class="ti ti-lock-check me-1"></i>Salvar e finalizar
                 </button>
             {% endif %}
         </div>

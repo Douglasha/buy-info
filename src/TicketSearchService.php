@@ -20,6 +20,7 @@ final class TicketSearchService
 
     public function __construct(private readonly DBmysql $db)
     {
+        Purchase::ensureSchema($this->db);
     }
 
     /**
@@ -319,6 +320,7 @@ final class TicketSearchService
 
             $ticket['purchase'] = [
                 'has_record'               => true,
+                'is_finalized'             => (int) ($pRow['is_finalized'] ?? 0) === 1,
                 'item_name'                => (string) ($pRow['item_name'] ?? ''),
                 'tipo_label'               => $optionMap[(int) ($pRow['type_option_id'] ?? 0)] ?? '',
                 'local_label'              => $localLabel,
@@ -353,6 +355,7 @@ final class TicketSearchService
     {
         return [
             'has_record'             => false,
+            'is_finalized'           => false,
             'item_name'              => '',
             'tipo_label'             => '',
             'local_label'            => '',

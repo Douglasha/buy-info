@@ -20,8 +20,19 @@ if ($ticketId <= 0) {
 }
 
 try {
-    (new PurchaseService($DB))->save($ticketId, $_POST);
-    Session::addMessageAfterRedirect('Informações da compra salvas com sucesso.', true, INFO);
+    $service = new PurchaseService($DB);
+    $action = (string) ($_POST['buyinfo_action'] ?? 'save');
+
+    if ($action === 'reopen') {
+        $service->reopen($ticketId);
+        Session::addMessageAfterRedirect('Lançamento reaberto para edição.', true, INFO);
+    } elseif ($action === 'finalize') {
+        $service->save($ticketId, $_POST, true);
+        Session::addMessageAfterRedirect('Informações salvas e lançamento finalizado com sucesso.', true, INFO);
+    } else {
+        $service->save($ticketId, $_POST, false);
+        Session::addMessageAfterRedirect('Informações da compra salvas com sucesso.', true, INFO);
+    }
 } catch (Throwable $exception) {
     error_log('Plugin BuyInfo (ticket tab): ' . $exception->getMessage());
     Session::addMessageAfterRedirect($exception->getMessage(), true, ERROR);

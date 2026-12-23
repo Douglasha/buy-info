@@ -5,7 +5,7 @@ use GlpiPlugin\Buyinfo\Profile as BuyinfoProfile;
 use GlpiPlugin\Buyinfo\Purchase;
 use GlpiPlugin\Buyinfo\Rights;
 
-define('PLUGIN_BUYINFO_VERSION', '1.0.2');
+define('PLUGIN_BUYINFO_VERSION', '1.1.0');
 define('PLUGIN_BUYINFO_MIN_GLPI_VERSION', '10.0.0');
 define('PLUGIN_BUYINFO_MAX_GLPI_VERSION', '12.0.0');
 

@@ -4,6 +4,18 @@ Todas as mudanças relevantes do plugin **Gestão de Compras (`buyinfo`)** serã
 
 O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o versionamento segue [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
+## [1.1.0] - 2026-12-23
+
+### Adicionado
+- Botão **Salvar e finalizar** no drawer lateral e na aba do chamado, permitindo concluir um lançamento mesmo sem preencher todos os campos e bloqueando os campos contra edições acidentais.
+- Botão **Reabrir para edição** para destravar lançamentos finalizados caso alguma informação precise ser corrigida (com atualização instantânea do formulário no drawer).
+- Colunas `is_finalized`, `finalized_at` e `users_id_finalized` em `glpi_plugin_buyinfo_purchases`, aplicadas automaticamente via `Purchase::ensureSchema()` e `hook.php`.
+- Opção **Finalizado** no filtro **Preenchimento** do painel e indicador visual na coluna de ações/dados.
+
+### Melhorado
+- Painel e tela de Configurações expandidos para largura total (`container-fluid`), aproveitando melhor toda a área horizontal da tela e reduzindo a rolagem horizontal da tabela.
+- Filtros e cartões de KPIs compactados em duas linhas e ajuste responsivo de altura da tabela ativado a partir de `700px` de altura de viewport.
+
 ## [1.0.2] - 2026-12-23
 
 ### Corrigido

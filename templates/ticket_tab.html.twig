@@ -33,10 +33,20 @@
                 } only %}
 
                 {% if can_edit %}
-                    <div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top">
-                        <button type="submit" name="save_purchase" value="1" class="btn btn-primary">
-                            <i class="ti ti-device-floppy me-1"></i>Salvar informações da compra
-                        </button>
+                    <div class="d-flex flex-wrap justify-content-end gap-2 mt-4 pt-3 border-top">
+                        {% if context.is_finalized %}
+                            <button type="submit" name="buyinfo_action" value="reopen" class="btn btn-outline-warning">
+                                <i class="ti ti-lock-open me-1"></i>Reabrir para edição
+                            </button>
+                        {% else %}
+                            <button type="submit" name="buyinfo_action" value="save" class="btn btn-primary">
+                                <i class="ti ti-device-floppy me-1"></i>Salvar informações
+                            </button>
+                            <button type="submit" name="buyinfo_action" value="finalize" class="btn btn-success"
+                                    onclick="return confirm('Deseja salvar e finalizar este lançamento? Você poderá reabri-lo depois se precisar corrigir algo.');">
+                                <i class="ti ti-lock-check me-1"></i>Salvar e finalizar
+                            </button>
+                        {% endif %}
                     </div>
                 {% endif %}
             </form>

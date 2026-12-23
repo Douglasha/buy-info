@@ -20,16 +20,19 @@
   const drawerAlert = document.querySelector('#buyinfo-drawer-alert');
   const drawerForm = document.querySelector('#buyinfo-drawer-form');
   const saveBtn = document.querySelector('#buyinfo-drawer-save');
+  const finalizeBtn = document.querySelector('#buyinfo-drawer-finalize');
+  const reopenBtn = document.querySelector('#buyinfo-drawer-reopen');
   const closeBtn = document.querySelector('#buyinfo-drawer-close');
   const cancelBtn = document.querySelector('#buyinfo-drawer-cancel');
   const toastContainer = document.querySelector('#buyinfo-toast-container');
 
   let activeTicketId = null;
+  let activeIsFinalized = false;
 
   const sizeDashboard = () => {
-    if (window.matchMedia('(min-width: 768px) and (min-height: 900px)').matches) {
+    if (window.matchMedia('(min-width: 768px) and (min-height: 700px)').matches) {
       const top = dashboard.getBoundingClientRect().top;
-      dashboard.style.height = `${Math.max(680, window.innerHeight - top - 12)}px`;
+      dashboard.style.height = `${Math.max(520, window.innerHeight - top - 8)}px`;
     } else {
       dashboard.style.height = '';
     }
@@ -206,6 +209,34 @@
     }
   };
 
+  const setDrawerActionButtons = (isFinalized, loading = false) => {
+    activeIsFinalized = Boolean(isFinalized);
+    if (!canEdit) return;
+    if (saveBtn) {
+      saveBtn.hidden = activeIsFinalized;
+      saveBtn.disabled = loading;
+    }
+    if (finalizeBtn) {
+      finalizeBtn.hidden = activeIsFinalized;
+      finalizeBtn.disabled = loading;
+    }
+    if (reopenBtn) {
+      reopenBtn.hidden = !activeIsFinalized;
+      reopenBtn.disabled = loading;
+    }
+  };
+
+  const setDrawerSubtitle = (statusName, completion) => {
+    if (!drawerSubtitle) return;
+    drawerSubtitle.innerHTML = '';
+    const statusSpan = document.createElement('span');
+    statusSpan.textContent = statusName || '';
+    const badge = document.createElement('span');
+    badge.className = `badge ${completion?.badge || 'bg-secondary-lt'}`;
+    badge.textContent = completion?.label || '';
+    drawerSubtitle.append(statusSpan, badge);
+  };
+
   const openDrawer = async (ticketId) => {
     if (!drawer || !backdrop || !drawerBody) return;
 
@@ -216,7 +247,7 @@
     if (drawerTitle) drawerTitle.textContent = `Chamado #${activeTicketId}`;
     if (drawerSubtitle) drawerSubtitle.textContent = 'Carregando...';
     drawerBody.innerHTML = '<div class="text-center py-5 text-secondary"><div class="spinner-border text-primary mb-2" role="status"></div><div>Carregando informações da compra...</div></div>';
-    if (saveBtn) saveBtn.disabled = true;
+    setDrawerActionButtons(false, true);
 
     backdrop.hidden = false;
     window.requestAnimationFrame(() => {
@@ -249,21 +280,15 @@
       if (drawerTitle) {
         drawerTitle.textContent = `Chamado #${data.ticket.id} — Informações da Compra`;
       }
-      if (drawerSubtitle) {
-        drawerSubtitle.innerHTML = '';
-        const statusSpan = document.createElement('span');
-        statusSpan.textContent = data.ticket.status_name || '';
-        const badge = document.createElement('span');
-        badge.className = `badge ${data.completion.badge || 'bg-secondary-lt'}`;
-        badge.textContent = data.completion.label || '';
-        drawerSubtitle.append(statusSpan, badge);
-      }
+      setDrawerSubtitle(data.ticket.status_name, data.completion);
 
       drawerBody.innerHTML = data.html;
       bindDrawerFormEvents();
 
-      if (saveBtn) saveBtn.disabled = false;
-      drawerBody.querySelector('input[name="item_name"]')?.focus();
+      setDrawerActionButtons(Boolean(data.is_finalized), false);
+      if (!data.is_finalized) {
+        drawerBody.querySelector('input[name="item_name"]')?.focus();
+      }
     } catch (err) {
       drawerBody.innerHTML = '';
       showDrawerAlert(err.message || 'Falha ao carregar os dados do chamado.');
@@ -345,9 +370,14 @@
     }
 
     const actionBtn = row.querySelector('.buyinfo-open-btn');
-    if (actionBtn && canEdit) {
-      actionBtn.className = `btn btn-sm ${c.code === 'empty' ? 'btn-primary' : 'btn-outline-primary'} buyinfo-open-btn`;
-      actionBtn.innerHTML = `<i class="ti ${c.code === 'empty' ? 'ti-plus' : 'ti-edit'} me-1"></i>${c.code === 'empty' ? 'Preencher' : 'Editar'}`;
+    if (actionBtn) {
+      if (c.code === 'finalized') {
+        actionBtn.className = 'btn btn-sm btn-outline-success buyinfo-open-btn';
+        actionBtn.innerHTML = '<i class="ti ti-lock-check me-1"></i>Finalizado';
+      } else if (canEdit) {
+        actionBtn.className = `btn btn-sm ${c.code === 'empty' ? 'btn-primary' : 'btn-outline-primary'} buyinfo-open-btn`;
+        actionBtn.innerHTML = `<i class="ti ${c.code === 'empty' ? 'ti-plus' : 'ti-edit'} me-1"></i>${c.code === 'empty' ? 'Preencher' : 'Editar'}`;
+      }
     }
 
     setText('item_name', p.item_name);
@@ -402,20 +432,28 @@
     }
   });
 
-  // Submissão AJAX do drawer
-  drawerForm?.addEventListener('submit', async (event) => {
-    event.preventDefault();
+  // Submissão AJAX do drawer (salvar, finalizar ou reabrir)
+  const submitDrawerAction = async (action) => {
     if (!canEdit || !activeTicketId) return;
 
+    if (action === 'finalize' && !window.confirm('Deseja salvar e finalizar este lançamento? Você poderá reabri-lo depois se precisar corrigir alguma informação.')) {
+      return;
+    }
+
     showDrawerAlert('');
-    const originalBtnHtml = saveBtn?.innerHTML || '';
-    if (saveBtn) {
-      saveBtn.disabled = true;
-      saveBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status"></span>Salvando...';
+    const targetBtn = action === 'finalize' ? finalizeBtn : (action === 'reopen' ? reopenBtn : saveBtn);
+    const originalBtnHtml = targetBtn?.innerHTML || '';
+
+    setDrawerActionButtons(activeIsFinalized, true);
+    if (targetBtn) {
+      const loadingLabel = action === 'reopen' ? 'Reabrindo...' : (action === 'finalize' ? 'Finalizando...' : 'Salvando...');
+      targetBtn.innerHTML = `<span class="spinner-border spinner-border-sm me-1" role="status"></span>${loadingLabel}`;
     }
 
     try {
-      const formData = new FormData(drawerForm);
+      const formData = action === 'reopen' ? new FormData() : new FormData(drawerForm);
+      formData.set('tickets_id', String(activeTicketId));
+      formData.set('buyinfo_action', action);
       formData.set('_glpi_csrf_token', csrfToken);
 
       const response = await fetch(ajaxUrl, {
@@ -437,20 +475,48 @@
           ? data.error
           : (typeof data.message === 'string' && data.message.trim() !== ''
             ? data.message
-            : 'Não foi possível salvar os dados da compra.');
+            : 'Não foi possível processar a ação.');
         throw new Error(msg);
       }
 
       updateTableRow(data.ticket);
-      showToast(data.message || 'Informações da compra salvas com sucesso.');
-      closeDrawer();
+      showToast(data.message || 'Informações atualizadas com sucesso.');
+
+      if (action === 'reopen' && data.html) {
+        drawerBody.innerHTML = data.html;
+        bindDrawerFormEvents();
+        setDrawerSubtitle(data.ticket.status_name, data.completion);
+        setDrawerActionButtons(false, false);
+        drawerBody.querySelector('input[name="item_name"]')?.focus();
+      } else {
+        closeDrawer();
+      }
     } catch (err) {
       showDrawerAlert(err.message || 'Erro ao salvar os dados.');
+      setDrawerActionButtons(activeIsFinalized, false);
     } finally {
-      if (saveBtn) {
-        saveBtn.disabled = false;
-        saveBtn.innerHTML = originalBtnHtml;
+      if (targetBtn) {
+        targetBtn.innerHTML = originalBtnHtml;
       }
+    }
+  };
+
+  drawerForm?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (!activeIsFinalized) {
+      submitDrawerAction('save');
+    }
+  });
+
+  finalizeBtn?.addEventListener('click', () => {
+    if (!activeIsFinalized) {
+      submitDrawerAction('finalize');
+    }
+  });
+
+  reopenBtn?.addEventListener('click', () => {
+    if (activeIsFinalized) {
+      submitDrawerAction('reopen');
     }
   });
 

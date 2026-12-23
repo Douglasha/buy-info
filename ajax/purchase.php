@@ -43,11 +43,12 @@ try {
         ]);
 
         $respond([
-            'ok'         => true,
-            'ticket'     => $context['ticket'],
-            'completion' => $context['completion'],
-            'can_edit'   => Rights::canEdit(),
-            'html'       => $html,
+            'ok'           => true,
+            'ticket'       => $context['ticket'],
+            'completion'   => $context['completion'],
+            'is_finalized' => $context['is_finalized'],
+            'can_edit'     => Rights::canEdit(),
+            'html'         => $html,
         ]);
     }
 
@@ -61,12 +62,39 @@ try {
             $respond(['ok' => false, 'error' => 'Informe um chamado válido.'], 400);
         }
 
-        $updatedTicket = $service->save($ticketId, $_POST);
+        $action = (string) ($_POST['buyinfo_action'] ?? 'save');
+
+        if ($action === 'reopen') {
+            $updatedTicket = $service->reopen($ticketId);
+            $context = $service->getFormContext($ticketId);
+            $html = TemplateRenderer::getInstance()->render('@buyinfo/purchase_form.html.twig', [
+                'context'  => $context,
+                'can_edit' => Rights::canEdit(),
+                'mode'     => 'drawer',
+            ]);
+
+            $respond([
+                'ok'           => true,
+                'action'       => 'reopen',
+                'message'      => 'Lançamento reaberto para edição.',
+                'ticket'       => $updatedTicket,
+                'completion'   => $context['completion'],
+                'is_finalized' => false,
+                'html'         => $html,
+            ]);
+        }
+
+        $finalize = $action === 'finalize';
+        $updatedTicket = $service->save($ticketId, $_POST, $finalize);
 
         $respond([
-            'ok'      => true,
-            'message' => 'Informações da compra salvas com sucesso.',
-            'ticket'  => $updatedTicket,
+            'ok'           => true,
+            'action'       => $finalize ? 'finalize' : 'save',
+            'message'      => $finalize
+                ? 'Informações salvas e lançamento finalizado com sucesso.'
+                : 'Informações da compra salvas com sucesso.',
+            'ticket'       => $updatedTicket,
+            'is_finalized' => $finalize,
         ]);
     }
 

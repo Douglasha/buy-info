@@ -67,6 +67,9 @@ function plugin_buyinfo_install(): bool
             `cost_benefit_option_id` int {$defaultKeySign} DEFAULT NULL,
             `final_result_option_id` int {$defaultKeySign} DEFAULT NULL,
             `notes` text DEFAULT NULL,
+            `is_finalized` tinyint(1) NOT NULL DEFAULT 0,
+            `finalized_at` timestamp NULL DEFAULT NULL,
+            `users_id_finalized` int {$defaultKeySign} NOT NULL DEFAULT 0,
             `migrated_from_fields` tinyint(1) NOT NULL DEFAULT 0,
             `users_id_creation` int {$defaultKeySign} NOT NULL DEFAULT 0,
             `users_id_mod` int {$defaultKeySign} NOT NULL DEFAULT 0,
@@ -79,11 +82,14 @@ function plugin_buyinfo_install(): bool
             KEY `idx_approval_date` (`approval_date`),
             KEY `idx_suppliers_id` (`suppliers_id`),
             KEY `idx_locations_id` (`locations_id`),
-            KEY `idx_approved_by_users_id` (`approved_by_users_id`)
+            KEY `idx_approved_by_users_id` (`approved_by_users_id`),
+            KEY `idx_is_finalized` (`is_finalized`)
         ) ENGINE=InnoDB DEFAULT CHARSET={$defaultCharset} COLLATE={$defaultCollation} ROW_FORMAT=DYNAMIC";
 
         $DB->doQueryOrDie($sql, "Erro ao criar a tabela {$purchasesTable}");
     }
+
+    Purchase::ensureSchema($DB);
 
     (new OptionRepository($DB))->seedDefaults();
     BuyinfoConfig::installDefaults();

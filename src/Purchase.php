@@ -4,6 +4,8 @@ namespace GlpiPlugin\Buyinfo;
 
 use CommonDBTM;
 use CommonGLPI;
+use DBConnection;
+use DBmysql;
 use Glpi\Application\View\TemplateRenderer;
 use Plugin;
 use Ticket;
@@ -11,6 +13,8 @@ use Ticket;
 final class Purchase extends CommonDBTM
 {
     public static $rightname = Rights::RIGHT_PURCHASE;
+
+    private static bool $schemaChecked = false;
 
     public static function getTable($classname = null): string
     {
@@ -114,5 +118,46 @@ final class Purchase extends CommonDBTM
         ])->current();
 
         return is_array($row);
+    }
+
+    /**
+     * Garante que colunas adicionadas em versões novas existam mesmo sem reinstalação manual.
+     */
+    public static function ensureSchema(?DBmysql $db = null): void
+    {
+        if (self::$schemaChecked) {
+            return;
+        }
+        self::$schemaChecked = true;
+
+        if ($db === null) {
+            global $DB;
+            $db = $DB;
+        }
+
+        $table = self::getTable();
+        if (!$db->tableExists($table)) {
+            return;
+        }
+
+        $defaultKeySign = method_exists(DBConnection::class, 'getDefaultPrimaryKeySignOption')
+            ? DBConnection::getDefaultPrimaryKeySignOption()
+            : 'unsigned';
+
+        $alterParts = [];
+        if (!$db->fieldExists($table, 'is_finalized')) {
+            $alterParts[] = "ADD COLUMN `is_finalized` tinyint(1) NOT NULL DEFAULT 0 AFTER `notes`";
+            $alterParts[] = "ADD KEY `idx_is_finalized` (`is_finalized`)";
+        }
+        if (!$db->fieldExists($table, 'finalized_at')) {
+            $alterParts[] = "ADD COLUMN `finalized_at` timestamp NULL DEFAULT NULL AFTER `is_finalized`";
+        }
+        if (!$db->fieldExists($table, 'users_id_finalized')) {
+            $alterParts[] = "ADD COLUMN `users_id_finalized` int {$defaultKeySign} NOT NULL DEFAULT 0 AFTER `finalized_at`";
+        }
+
+        if ($alterParts !== []) {
+            $db->doQuery("ALTER TABLE `{$table}` " . implode(', ', $alterParts));
+        }
     }
 }

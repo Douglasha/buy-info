@@ -1,10 +1,15 @@
+.buyinfo-dashboard {
+  max-width: 100%;
+  width: 100%;
+}
+
 .buyinfo-dashboard .page-header {
   margin-bottom: 0;
   flex: 0 0 auto;
 }
 
 .buyinfo-dashboard .row-cards > .col-xl {
-  min-width: 11.5rem;
+  min-width: 10.5rem;
 }
 
 .buyinfo-dashboard > .card:not(.buyinfo-grid-card),
@@ -233,17 +238,17 @@
   border-left-color: var(--tblr-danger, #d63939);
 }
 
-@media (min-width: 768px) and (min-height: 900px) {
+@media (min-width: 768px) and (min-height: 700px) {
   .buyinfo-dashboard {
     display: flex;
     flex-direction: column;
-    height: calc(100dvh - 9rem);
+    height: calc(100dvh - 5.5rem);
     overflow: hidden;
-    padding-bottom: .75rem;
+    padding-bottom: .5rem;
   }
 }
 
-@media (max-width: 767.98px), (max-height: 899px) {
+@media (max-width: 767.98px), (max-height: 699px) {
   .buyinfo-dashboard .buyinfo-grid-scroll {
     max-height: 65vh;
   }

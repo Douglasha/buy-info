@@ -32,6 +32,7 @@ final class PurchaseService
 
     public function __construct(private readonly DBmysql $db)
     {
+        Purchase::ensureSchema($this->db);
     }
 
     /**
@@ -63,16 +64,19 @@ final class PurchaseService
         $ticketSummary = $this->buildTicketSummary($ticket);
         $audit = $this->buildAuditInfo($purchaseRow);
 
+        $isFinalized = $purchaseRow !== null && (int) ($purchaseRow['is_finalized'] ?? 0) === 1;
+
         return [
-            'ticket'    => $ticketSummary,
-            'purchase'  => $data,
-            'has_saved' => $purchaseRow !== null,
-            'completion' => self::computeCompletion($purchaseRow),
-            'audit'     => $audit,
-            'lists'     => $optionRepo->listAllGrouped(true, $selectedOptionIds),
-            'suppliers' => $this->listSuppliers((int) $data['suppliers_id']),
-            'locations' => $this->listLocations((int) $data['locations_id']),
-            'users'     => $this->listUsers((int) $data['approved_by_users_id']),
+            'ticket'       => $ticketSummary,
+            'purchase'     => $data,
+            'has_saved'    => $purchaseRow !== null,
+            'is_finalized' => $isFinalized,
+            'completion'   => self::computeCompletion($purchaseRow),
+            'audit'        => $audit,
+            'lists'        => $optionRepo->listAllGrouped(true, $selectedOptionIds),
+            'suppliers'    => $this->listSuppliers((int) $data['suppliers_id']),
+            'locations'    => $this->listLocations((int) $data['locations_id']),
+            'users'        => $this->listUsers((int) $data['approved_by_users_id']),
         ];
     }
 
@@ -82,7 +86,7 @@ final class PurchaseService
      * @param array<string, mixed> $input
      * @return array<string, mixed> Registro consolidado pronto para atualizar o painel
      */
-    public function save(int $ticketId, array $input): array
+    public function save(int $ticketId, array $input, bool $finalize = false): array
     {
         if (!Rights::canEdit()) {
             throw new RuntimeException('Você não possui permissão para preencher ou editar informações de compras.');
@@ -91,6 +95,11 @@ final class PurchaseService
         $ticket = new Ticket();
         if ($ticketId <= 0 || !$ticket->getFromDB($ticketId) || !$ticket->canViewItem()) {
             throw new RuntimeException('Chamado não encontrado ou sem permissão de acesso.');
+        }
+
+        $existing = $this->findByTicketId($ticketId);
+        if ($existing !== null && (int) ($existing['is_finalized'] ?? 0) === 1) {
+            throw new RuntimeException('Este lançamento está finalizado. Reabra-o antes de alterar os dados.');
         }
 
         $optionRepo = new OptionRepository($this->db);
@@ -163,7 +172,12 @@ final class PurchaseService
             'date_mod'               => $now,
         ]);
 
-        $existing = $this->findByTicketId($ticketId);
+        if ($finalize) {
+            $payload['is_finalized'] = 1;
+            $payload['finalized_at'] = $now;
+            $payload['users_id_finalized'] = $userId;
+        }
+
         if ($existing !== null) {
             $this->db->update(Purchase::getTable(), $payload, ['id' => (int) $existing['id']]);
         } else {
@@ -183,6 +197,46 @@ final class PurchaseService
     }
 
     /**
+     * Reabre um lançamento finalizado para permitir novas edições.
+     *
+     * @return array<string, mixed>
+     */
+    public function reopen(int $ticketId): array
+    {
+        if (!Rights::canEdit()) {
+            throw new RuntimeException('Você não possui permissão para reabrir lançamentos de compras.');
+        }
+
+        $ticket = new Ticket();
+        if ($ticketId <= 0 || !$ticket->getFromDB($ticketId) || !$ticket->canViewItem()) {
+            throw new RuntimeException('Chamado não encontrado ou sem permissão de acesso.');
+        }
+
+        $existing = $this->findByTicketId($ticketId);
+        if ($existing !== null) {
+            $this->db->update(
+                Purchase::getTable(),
+                [
+                    'is_finalized'       => 0,
+                    'finalized_at'       => null,
+                    'users_id_finalized' => 0,
+                    'users_id_mod'       => (int) Session::getLoginUserID(),
+                    'date_mod'           => date('Y-m-d H:i:s'),
+                ],
+                ['id' => (int) $existing['id']]
+            );
+        }
+
+        $searchService = new TicketSearchService($this->db);
+        $ticketRow = $searchService->findSingle($ticketId);
+        if ($ticketRow === null) {
+            throw new RuntimeException('Lançamento reaberto, mas não foi possível recarregar o resumo do chamado.');
+        }
+
+        return $ticketRow;
+    }
+
+    /**
      * Calcula a situação de preenchimento do registro de compra.
      *
      * @param array<string, mixed>|null $row
@@ -195,6 +249,14 @@ final class PurchaseService
                 'code'  => 'empty',
                 'label' => 'Pendente',
                 'badge' => 'bg-yellow-lt',
+            ];
+        }
+
+        if ((int) ($row['is_finalized'] ?? 0) === 1) {
+            return [
+                'code'  => 'finalized',
+                'label' => 'Finalizado',
+                'badge' => 'bg-green text-green-fg',
             ];
         }
 
@@ -367,10 +429,12 @@ final class PurchaseService
         }
 
         return [
-            'created_by' => $this->lookupUserName((int) ($row['users_id_creation'] ?? 0)),
-            'created_at' => (string) ($row['date_creation'] ?? ''),
-            'updated_by' => $this->lookupUserName((int) ($row['users_id_mod'] ?? 0)),
-            'updated_at' => (string) ($row['date_mod'] ?? ''),
+            'created_by'   => $this->lookupUserName((int) ($row['users_id_creation'] ?? 0)),
+            'created_at'   => (string) ($row['date_creation'] ?? ''),
+            'updated_by'   => $this->lookupUserName((int) ($row['users_id_mod'] ?? 0)),
+            'updated_at'   => (string) ($row['date_mod'] ?? ''),
+            'finalized_by' => $this->lookupUserName((int) ($row['users_id_finalized'] ?? 0)),
+            'finalized_at' => (string) ($row['finalized_at'] ?? ''),
         ];
     }
 
