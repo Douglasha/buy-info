@@ -433,7 +433,10 @@ final class PurchaseService
             return [];
         }
 
-        $where = ['is_deleted' => 0];
+        $where = [];
+        if ($this->db->fieldExists('glpi_suppliers', 'is_deleted')) {
+            $where['is_deleted'] = 0;
+        }
         if (function_exists('getEntitiesRestrictCriteria')) {
             $where += getEntitiesRestrictCriteria('glpi_suppliers', '', '', true);
         }
@@ -475,7 +478,10 @@ final class PurchaseService
             return [];
         }
 
-        $where = ['is_deleted' => 0];
+        $where = [];
+        if ($this->db->fieldExists('glpi_locations', 'is_deleted')) {
+            $where['is_deleted'] = 0;
+        }
         if (function_exists('getEntitiesRestrictCriteria')) {
             $where += getEntitiesRestrictCriteria('glpi_locations', '', '', true);
         }

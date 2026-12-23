@@ -495,11 +495,16 @@ final class FieldsMigrator
             return $index;
         }
 
+        $where = [];
+        if ($this->db->fieldExists($table, 'is_deleted')) {
+            $where['is_deleted'] = 0;
+        }
+
         $cols = array_merge(['id'], $fields);
         foreach ($this->db->request([
             'SELECT' => $cols,
             'FROM'   => $table,
-            'WHERE'  => ['is_deleted' => 0],
+            'WHERE'  => $where,
         ]) as $row) {
             $id = (int) $row['id'];
             foreach ($fields as $field) {

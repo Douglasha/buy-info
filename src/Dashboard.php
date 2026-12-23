@@ -94,7 +94,10 @@ final class Dashboard
 
         if (isset($DB) && is_object($DB) && method_exists($DB, 'tableExists') && $DB->tableExists('glpi_locations')) {
             try {
-                $where = ['is_deleted' => 0];
+                $where = [];
+                if (method_exists($DB, 'fieldExists') && $DB->fieldExists('glpi_locations', 'is_deleted')) {
+                    $where['is_deleted'] = 0;
+                }
                 if (function_exists('getEntitiesRestrictCriteria')) {
                     $where += getEntitiesRestrictCriteria('glpi_locations', '', '', true);
                 }

@@ -4,6 +4,11 @@ Todas as mudanças relevantes do plugin **Gestão de Compras (`buyinfo`)** serã
 
 O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o versionamento segue [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
+## [1.0.2] - 2026-12-23
+
+### Corrigido
+- Removido filtro fixo `is_deleted = 0` em consultas à tabela `glpi_locations` (que não possui a coluna `is_deleted` no GLPI), substituindo por verificação dinâmica via `$DB->fieldExists()` em `PurchaseService`, `Dashboard` e `FieldsMigrator`.
+
 ## [1.0.1] - 2026-12-23
 
 ### Corrigido
