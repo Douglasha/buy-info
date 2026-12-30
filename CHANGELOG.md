@@ -4,6 +4,12 @@ Todas as mudanças relevantes do plugin **Gestão de Compras (`buyinfo`)** serã
 
 O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o versionamento segue [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
+## [1.2.2] - 2026-12-30
+
+### Corrigido
+- Aprimorada a detecção de **Fornecedor** em `FieldsMigrator::resolveSupplier()` para inspecionar dinamicamente colunas `*_id` / `*forneced*` / `*supplier*` da tabela do Fields (excluindo `plugin_fields_containers_id` para evitar falsos vínculos) e gravar tanto em `suppliers_id` quanto na tabela relacional `glpi_plugin_buyinfo_purchases_suppliers`.
+- Aprimorada a detecção de **Local de uso** em `FieldsMigrator::resolveLocation()` para priorizar a localização estruturada (`glpi_locations` do Fields ou do próprio chamado) e preservar o detalhamento textual antigo (`setordeusofield`) no campo **Observações**.
+
 ## [1.2.1] - 2026-12-30
 
 ### Corrigido

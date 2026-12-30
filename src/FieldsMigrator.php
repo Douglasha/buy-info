@@ -73,6 +73,34 @@ final class FieldsMigrator
         ['column' => 'plugin_fields_fornecedordropdowns_id', 'table' => 'glpi_plugin_fields_fornecedordropdowns'],
     ];
 
+    /** Colunas conhecidas de ID que não representam Fornecedor. */
+    private const NON_SUPPLIER_ID_COLUMNS = [
+        'id',
+        'items_id',
+        'entities_id',
+        'locations_id',
+        'plugin_fields_containers_id',
+        'plugin_fields_tipofielddropdowns_id',
+        'plugin_fields_tiposfielddropdowns_id',
+        'plugin_fields_localdeusofielddropdowns_id',
+        'plugin_fields_localdeusofields_id',
+        'plugin_fields_locaisfielddropdowns_id',
+        'plugin_fields_localfielddropdowns_id',
+        'plugin_fields_locaisdropdowns_id',
+        'plugin_fields_localdropdowns_id',
+        'plugin_fields_setordeusofielddropdowns_id',
+        'plugin_fields_setorfielddropdowns_id',
+        'plugin_fields_unidadefielddropdowns_id',
+        'plugin_fields_aprovadofielddropdowns_id',
+        'plugin_fields_aprovadoporfielddropdowns_id',
+        'plugin_fields_notafiscalfielddropdowns_id',
+        'plugin_fields_enviopfinanceirofielddropdowns_id',
+        'plugin_fields_entreguefielddropdowns_id',
+        'plugin_fields_avaliaraquisioerecebimentofielddropdowns_id',
+        'plugin_fields_custobenefciofielddropdowns_id',
+        'plugin_fields_avaliarresultadofinaldaaquisiofielddropdowns_id',
+    ];
+
     /** @var array<string, array<int, string>> */
     private array $tableNameCache = [];
 
@@ -251,8 +279,12 @@ final class FieldsMigrator
                 $mappedOptions[$columnName] = $res['id'] > 0 ? $res['id'] : null;
             }
 
-            // Local de uso -> nativo glpi_locations ou fallback textual
-            [$locationId, $locationCustom] = $this->resolveLocation($row, $locationIndex);
+            // Local de uso -> nativo glpi_locations (Fields ou Ticket) ou fallback textual
+            [$locationId, $locationCustom, $sectorDetail] = $this->resolveLocation(
+                $row,
+                $locationIndex,
+                $ticketInfo['locations_id']
+            );
 
             // Fornecedor -> nativo glpi_suppliers ou fallback textual
             [$supplierId, $supplierCustom] = $this->resolveSupplier($row, $supplierIndex);
@@ -279,6 +311,8 @@ final class FieldsMigrator
                 ? round($initialValue - $negotiatedValue, 2)
                 : null;
 
+            $notes = $sectorDetail !== null ? ('Setor/detalhe de uso (Fields): ' . $sectorDetail) : null;
+
             $itemName = trim((string) ($row['itenfield'] ?? ''));
             $payload = array_merge($mappedOptions, [
                 'entities_id'              => $ticketInfo['entities_id'],
@@ -296,6 +330,7 @@ final class FieldsMigrator
                 'approval_date'            => $approvalDate,
                 'approved_by_users_id'     => 0,
                 'approved_by_custom'       => null,
+                'notes'                    => $notes,
                 'migrated_from_fields'     => 1,
                 'users_id_mod'             => $currentUserId,
                 'date_mod'                 => $now,
@@ -365,16 +400,68 @@ final class FieldsMigrator
     /**
      * @param array<string, mixed> $row
      * @param array<string, int> $locationIndex
-     * @return array{0: int, 1: ?string}
+     * @return array{0: int, 1: ?string, 2: ?string} [locations_id, location_custom, extra_sector_detail]
      */
-    private function resolveLocation(array $row, array $locationIndex): array
+    private function resolveLocation(array $row, array $locationIndex, int $ticketLocationId = 0): array
     {
-        $directId = (int) ($row['locations_id'] ?? 0);
-        if ($directId > 0 && $this->lookupTableName('glpi_locations', $directId) !== null) {
-            return [$directId, null];
+        $sectorText = null;
+        if (isset($row['setordeusofield']) && is_string($row['setordeusofield']) && trim($row['setordeusofield']) !== '') {
+            $sectorText = trim($row['setordeusofield']);
         }
 
+        // 1. Qualquer coluna nativa de FK para glpi_locations (ex.: locations_id, locations_id_localdeusofield)
+        foreach ($row as $colKey => $colVal) {
+            $k = strtolower((string) $colKey);
+            if (!str_starts_with($k, 'locations_id') && !str_contains($k, 'location')) {
+                continue;
+            }
+            if (is_numeric($colVal) && (int) $colVal > 0) {
+                $id = (int) $colVal;
+                $locName = $this->lookupTableName('glpi_locations', $id);
+                if ($locName !== null) {
+                    $extra = ($sectorText !== null && Dashboard::normalize($sectorText) !== Dashboard::normalize($locName))
+                        ? $sectorText
+                        : null;
+                    return [$id, null, $extra];
+                }
+            }
+        }
+
+        // 2. Dropdowns conhecidos do Fields para local/setor
         $label = $this->resolveFromMappings($row, self::LOCAL_MAPPINGS);
+
+        // 3. Qualquer outra coluna numérica contendo local/setor/unidade apontando para glpi_locations
+        if ($label === null || $label === '') {
+            foreach ($row as $colKey => $colVal) {
+                $k = strtolower((string) $colKey);
+                if (!str_contains($k, 'local') && !str_contains($k, 'setor') && !str_contains($k, 'unidade')) {
+                    continue;
+                }
+                if (is_numeric($colVal) && (int) $colVal > 0) {
+                    $id = (int) $colVal;
+                    $locName = $this->lookupTableName('glpi_locations', $id);
+                    if ($locName !== null) {
+                        $extra = ($sectorText !== null && Dashboard::normalize($sectorText) !== Dashboard::normalize($locName))
+                            ? $sectorText
+                            : null;
+                        return [$id, null, $extra];
+                    }
+                }
+            }
+        }
+
+        // 4. Localização nativa já vinculada ao próprio chamado (glpi_tickets.locations_id)
+        if (($label === null || $label === '') && $ticketLocationId > 0) {
+            $ticketLocName = $this->lookupTableName('glpi_locations', $ticketLocationId);
+            if ($ticketLocName !== null) {
+                $extra = ($sectorText !== null && Dashboard::normalize($sectorText) !== Dashboard::normalize($ticketLocName))
+                    ? $sectorText
+                    : null;
+                return [$ticketLocationId, null, $extra];
+            }
+        }
+
+        // 5. Fallback textual (ex.: setordeusofield)
         if ($label === null || $label === '') {
             foreach ($row as $key => $val) {
                 $k = strtolower((string) $key);
@@ -389,15 +476,17 @@ final class FieldsMigrator
         }
 
         if ($label === null || $label === '') {
-            return [0, null];
+            return [0, null, null];
         }
 
         $norm = Dashboard::normalize($label);
         if (isset($locationIndex[$norm])) {
-            return [$locationIndex[$norm], null];
+            $locId = $locationIndex[$norm];
+            $extra = ($sectorText !== null && Dashboard::normalize($sectorText) !== $norm) ? $sectorText : null;
+            return [$locId, null, $extra];
         }
 
-        return [0, $this->truncate($label, 255)];
+        return [0, $this->truncate($label, 255), null];
     }
 
     /**
@@ -407,18 +496,72 @@ final class FieldsMigrator
      */
     private function resolveSupplier(array $row, array $supplierIndex): array
     {
-        foreach (['suppliers_id', 'plugin_fields_suppliers_id', 'suppliers_id_fornecedor'] as $col) {
-            $id = (int) ($row[$col] ?? 0);
-            if ($id > 0 && $this->lookupTableName('glpi_suppliers', $id) !== null) {
-                return [$id, null];
+        // 1. Qualquer coluna com 'supplier' ou 'forneced' contendo ID de glpi_suppliers (ex.: suppliers_id_fornecedorfield)
+        foreach ($row as $colKey => $colVal) {
+            $k = strtolower((string) $colKey);
+            if (!str_contains($k, 'supplier') && !str_contains($k, 'forneced')) {
+                continue;
+            }
+            if (is_numeric($colVal) && (int) $colVal > 0) {
+                $id = (int) $colVal;
+                if ($this->lookupTableName('glpi_suppliers', $id) !== null) {
+                    return [$id, null];
+                }
             }
         }
 
+        // 2. Dropdowns conhecidos do Fields para fornecedor
         $label = $this->resolveFromMappings($row, self::SUPPLIER_MAPPINGS);
+
+        // 3. Qualquer coluna de dropdown do Fields com 'forneced'/'supplier' cujo nome da tabela siga o padrão glpi_<col sem _id>
         if ($label === null || $label === '') {
-            foreach (['fornecedorfield', 'fornecedoresfield', 'fornecedor', 'fornecedores', 'nomefornecedorfield'] as $col) {
-                if (isset($row[$col]) && is_string($row[$col]) && trim($row[$col]) !== '') {
-                    $label = trim($row[$col]);
+            foreach ($row as $colKey => $colVal) {
+                $k = strtolower((string) $colKey);
+                if ((!str_contains($k, 'supplier') && !str_contains($k, 'forneced')) || !str_ends_with($k, '_id')) {
+                    continue;
+                }
+                $id = (int) $colVal;
+                if ($id <= 0) {
+                    continue;
+                }
+                $candidateTable = 'glpi_' . substr($k, 0, -3);
+                $resolved = $this->lookupTableName($candidateTable, $id);
+                if ($resolved !== null && $resolved !== '') {
+                    $label = $resolved;
+                    break;
+                }
+            }
+        }
+
+        // 4. Inspeciona qualquer coluna de ID não mapeada que aponte para glpi_suppliers (mesmo critério do plugin compras)
+        if ($label === null || $label === '') {
+            foreach ($row as $colKey => $colVal) {
+                $k = strtolower((string) $colKey);
+                if (
+                    in_array($k, self::NON_SUPPLIER_ID_COLUMNS, true)
+                    || str_starts_with($k, 'locations_id')
+                    || str_starts_with($k, 'users_id')
+                ) {
+                    continue;
+                }
+                if (str_ends_with($k, '_id') || str_ends_with($k, 'dropdowns_id') || str_ends_with($k, 's_id')) {
+                    $id = (int) $colVal;
+                    if ($id > 0 && $this->lookupTableName('glpi_suppliers', $id) !== null) {
+                        return [$id, null];
+                    }
+                }
+            }
+        }
+
+        // 5. Fallback textual em colunas de fornecedor
+        if ($label === null || $label === '') {
+            foreach ($row as $colKey => $colVal) {
+                $k = strtolower((string) $colKey);
+                if (!str_contains($k, 'forneced') && !str_contains($k, 'supplier')) {
+                    continue;
+                }
+                if (is_string($colVal) && trim($colVal) !== '' && !is_numeric($colVal)) {
+                    $label = trim($colVal);
                     break;
                 }
             }
@@ -599,18 +742,23 @@ final class FieldsMigrator
     }
 
     /**
-     * @return array{entities_id: int}|null
+     * @return array{entities_id: int, locations_id: int}|null
      */
     private function findTicketEntity(int $ticketId): ?array
     {
         $row = $this->db->request([
-            'SELECT' => ['id', 'entities_id'],
+            'SELECT' => ['id', 'entities_id', 'locations_id'],
             'FROM'   => 'glpi_tickets',
             'WHERE'  => ['id' => $ticketId],
             'LIMIT'  => 1,
         ])->current();
 
-        return is_array($row) ? ['entities_id' => (int) ($row['entities_id'] ?? 0)] : null;
+        return is_array($row)
+            ? [
+                'entities_id'  => (int) ($row['entities_id'] ?? 0),
+                'locations_id' => (int) ($row['locations_id'] ?? 0),
+            ]
+            : null;
     }
 
     private function safeParseDate(mixed $raw): ?string
