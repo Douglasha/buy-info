@@ -13,10 +13,11 @@ final class Config
     {
         $current = GlpiConfig::getConfigurationValues(self::CONTEXT);
         $defaults = [
-            'category_ids'          => (string) self::DEFAULT_CATEGORY_ID,
-            'include_subcategories' => '1',
-            'last_migration_at'     => '',
+            'category_ids'           => (string) self::DEFAULT_CATEGORY_ID,
+            'include_subcategories'  => '1',
+            'last_migration_at'      => '',
             'last_migration_summary' => '',
+            'schema_sync_version'    => '',
         ];
 
         $toSet = [];
@@ -38,6 +39,7 @@ final class Config
             'include_subcategories',
             'last_migration_at',
             'last_migration_summary',
+            'schema_sync_version',
         ]);
     }
 
@@ -128,6 +130,19 @@ final class Config
         GlpiConfig::setConfigurationValues(self::CONTEXT, [
             'last_migration_at'      => date('Y-m-d H:i:s'),
             'last_migration_summary' => $summary,
+        ]);
+    }
+
+    public static function getSchemaSyncVersion(): string
+    {
+        $values = GlpiConfig::getConfigurationValues(self::CONTEXT);
+        return (string) ($values['schema_sync_version'] ?? '');
+    }
+
+    public static function setSchemaSyncVersion(string $version): void
+    {
+        GlpiConfig::setConfigurationValues(self::CONTEXT, [
+            'schema_sync_version' => $version,
         ]);
     }
 

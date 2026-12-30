@@ -79,13 +79,11 @@ TemplateRenderer::getInstance()->display('@buyinfo/dashboard.html.twig', [
     'dashboard_url'             => $webDir . '/front/dashboard.php',
     'css_url'                   => $webDir . '/public/css/buyinfo.css',
     'js_url'                    => $webDir . '/public/js/dashboard.js',
-    'statuses'                  => [
-        1 => 'Novo',
-        2 => 'Processando (Atribuído)',
-        3 => 'Processando (Planejado)',
-        4 => 'Pendente',
-        5 => 'Solucionado',
-        6 => 'Fechado',
+    'evaluation_options'        => [
+        'atende'        => 'Atende',
+        'parcial'       => 'Atende parcialmente',
+        'nao_atende'    => 'Não atende',
+        'sem_avaliacao' => 'Sem avaliação',
     ],
     'status_badges'             => [
         1 => 'bg-blue-lt',

@@ -22,7 +22,7 @@
                     </a>
                 {% endif %}
                 <a class="btn btn-outline-primary" href="{{ export_url }}">
-                    <i class="ti ti-file-spreadsheet me-1"></i>Exportar CSV
+                    <i class="ti ti-file-spreadsheet me-1"></i>Exportar XLSX
                 </a>
             </div>
         </div>
@@ -53,11 +53,11 @@
                     <input class="form-control form-control-sm" type="date" name="data_aprovacao_fim" value="{{ query.data_aprovacao_fim ?? '' }}">
                 </div>
                 <div class="col-6 col-sm-4 col-md-2">
-                    <label class="form-label mb-1 small">Status chamado</label>
-                    <select class="form-select form-select-sm" name="status">
-                        <option value="">Todos</option>
-                        {% for id, label in statuses %}
-                            <option value="{{ id }}" {{ (query.status ?? '') == (id ~ '') ? 'selected' : '' }}>{{ label }}</option>
+                    <label class="form-label mb-1 small">Avaliação fornecedor</label>
+                    <select class="form-select form-select-sm buyinfo-filter-select2" name="avaliacao" data-placeholder="Todas">
+                        <option value="">Todas</option>
+                        {% for code, label in evaluation_options %}
+                            <option value="{{ code }}" {{ (query.avaliacao ?? '') == code ? 'selected' : '' }}>{{ label }}</option>
                         {% endfor %}
                     </select>
                 </div>
@@ -83,7 +83,7 @@
                 </div>
                 <div class="col-6 col-sm-4 col-md-2">
                     <label class="form-label mb-1 small">Local de uso</label>
-                    <select class="form-select form-select-sm" name="local">
+                    <select class="form-select form-select-sm buyinfo-filter-select2" name="local" data-placeholder="Todos">
                         <option value="">Todos</option>
                         {% for loc in available_locations %}
                             <option value="{{ loc }}" {{ (query.local ?? '') == loc ? 'selected' : '' }}>{{ loc }}</option>
@@ -221,7 +221,8 @@
                         <th>Tipo</th>
                         <th>Unidade de destino</th>
                         <th>Local de uso</th>
-                        <th>Fornecedor</th>
+                        <th>Fornecedor(es)</th>
+                        <th>Avaliação</th>
                         <th>Compra</th>
                         <th>Aprovação</th>
                         <th>Inicial</th>
@@ -232,7 +233,7 @@
                 <tbody>
                     {% if tickets is empty and not error %}
                         <tr class="buyinfo-empty">
-                            <td colspan="15" class="text-center text-secondary py-5">
+                            <td colspan="16" class="text-center text-secondary py-5">
                                 <i class="ti ti-shopping-bag-x fs-1 d-block mb-2"></i>
                                 Nenhuma solicitação encontrada para os filtros informados.
                             </td>
@@ -281,6 +282,14 @@
                             <td>{{ ticket.unidade_destino ?: '—' }}</td>
                             <td data-col="local_label">{{ p.local_label ?: '—' }}</td>
                             <td data-col="fornecedor_label">{{ p.fornecedor_label ?: '—' }}</td>
+                            <td data-col="evaluation_summary">
+                                {% set ev = p.evaluation_summary %}
+                                {% if ev and ev.badge %}
+                                    <span class="badge {{ ev.badge }}" title="{{ ev.tooltip }}">{{ ev.label }}</span>
+                                {% else %}
+                                    <span class="text-secondary">—</span>
+                                {% endif %}
+                            </td>
                             <td class="text-nowrap" data-col="purchase_date">
                                 {{ p.purchase_date ? p.purchase_date|date('d/m/Y') : '—' }}
                             </td>
@@ -300,7 +309,7 @@
                     {% endfor %}
 
                     <tr id="buyinfo-no-search" hidden>
-                        <td colspan="15" class="text-center text-secondary py-5">
+                        <td colspan="16" class="text-center text-secondary py-5">
                             Nenhum registro corresponde à busca rápida.
                         </td>
                     </tr>

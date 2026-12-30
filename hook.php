@@ -57,6 +57,7 @@ function plugin_buyinfo_install(): bool
             `discount_value` decimal(12,2) DEFAULT NULL,
             `approved_option_id` int {$defaultKeySign} DEFAULT NULL,
             `approval_date` date DEFAULT NULL,
+            `approved_by_option_id` int {$defaultKeySign} DEFAULT NULL,
             `approved_by_users_id` int {$defaultKeySign} NOT NULL DEFAULT 0,
             `approved_by_custom` varchar(255) DEFAULT NULL,
             `invoice_option_id` int {$defaultKeySign} DEFAULT NULL,
@@ -82,6 +83,7 @@ function plugin_buyinfo_install(): bool
             KEY `idx_approval_date` (`approval_date`),
             KEY `idx_suppliers_id` (`suppliers_id`),
             KEY `idx_locations_id` (`locations_id`),
+            KEY `idx_approved_by_option_id` (`approved_by_option_id`),
             KEY `idx_approved_by_users_id` (`approved_by_users_id`),
             KEY `idx_is_finalized` (`is_finalized`)
         ) ENGINE=InnoDB DEFAULT CHARSET={$defaultCharset} COLLATE={$defaultCollation} ROW_FORMAT=DYNAMIC";
@@ -89,9 +91,24 @@ function plugin_buyinfo_install(): bool
         $DB->doQueryOrDie($sql, "Erro ao criar a tabela {$purchasesTable}");
     }
 
+    $suppliersPivotTable = Purchase::SUPPLIERS_TABLE;
+    if (!$DB->tableExists($suppliersPivotTable)) {
+        $sql = "CREATE TABLE `{$suppliersPivotTable}` (
+            `id` int {$defaultKeySign} NOT NULL AUTO_INCREMENT,
+            `purchases_id` int {$defaultKeySign} NOT NULL,
+            `suppliers_id` int {$defaultKeySign} NOT NULL,
+            PRIMARY KEY (`id`),
+            UNIQUE KEY `unicity_purchase_supplier` (`purchases_id`, `suppliers_id`),
+            KEY `idx_suppliers_id` (`suppliers_id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET={$defaultCharset} COLLATE={$defaultCollation} ROW_FORMAT=DYNAMIC";
+
+        $DB->doQueryOrDie($sql, "Erro ao criar a tabela {$suppliersPivotTable}");
+    }
+
     Purchase::ensureSchema($DB);
 
     (new OptionRepository($DB))->seedDefaults();
+    (new OptionRepository($DB))->syncStandardLists();
     BuyinfoConfig::installDefaults();
     BuyinfoProfile::installRights();
 
@@ -105,7 +122,7 @@ function plugin_buyinfo_uninstall(): bool
     BuyinfoProfile::uninstallRights();
     BuyinfoConfig::uninstall();
 
-    foreach ([Purchase::getTable(), OptionRepository::TABLE] as $table) {
+    foreach ([Purchase::SUPPLIERS_TABLE, Purchase::getTable(), OptionRepository::TABLE] as $table) {
         if ($DB->tableExists($table)) {
             $DB->doQueryOrDie("DROP TABLE `{$table}`", "Erro ao remover a tabela {$table}");
         }

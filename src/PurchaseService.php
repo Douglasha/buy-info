@@ -22,6 +22,7 @@ final class PurchaseService
         'type_option_id'             => 'tipo',
         'payment_method_option_id'   => 'forma_pagamento',
         'approved_option_id'         => 'aprovado',
+        'approved_by_option_id'      => 'aprovado_por',
         'invoice_option_id'          => 'nota_fiscal',
         'finance_sent_option_id'     => 'envio_financeiro',
         'delivered_option_id'        => 'entregue',
@@ -49,9 +50,12 @@ final class PurchaseService
 
         $purchaseRow = $this->findByTicketId($ticketId);
         $nativeLocationId = (int) ($ticket->fields['locations_id'] ?? 0);
-        $nativeSupplierId = $this->findNativeTicketSupplierId($ticketId);
+        $nativeSupplierIds = $this->findNativeTicketSupplierIds($ticketId);
+        $savedSupplierIds = $purchaseRow !== null
+            ? $this->loadPurchaseSupplierIds((int) $purchaseRow['id'], (int) ($purchaseRow['suppliers_id'] ?? 0))
+            : [];
 
-        $data = $this->buildEditableData($purchaseRow, $nativeLocationId, $nativeSupplierId);
+        $data = $this->buildEditableData($purchaseRow, $nativeLocationId, $savedSupplierIds, $nativeSupplierIds);
         $optionRepo = new OptionRepository($this->db);
 
         $selectedOptionIds = [];
@@ -71,12 +75,11 @@ final class PurchaseService
             'purchase'     => $data,
             'has_saved'    => $purchaseRow !== null,
             'is_finalized' => $isFinalized,
-            'completion'   => self::computeCompletion($purchaseRow),
+            'completion'   => self::computeCompletion($purchaseRow, $savedSupplierIds),
             'audit'        => $audit,
             'lists'        => $optionRepo->listAllGrouped(true, $selectedOptionIds),
-            'suppliers'    => $this->listSuppliers((int) $data['suppliers_id']),
+            'suppliers'    => $this->listSuppliers($data['supplier_ids']),
             'locations'    => $this->listLocations((int) $data['locations_id']),
-            'users'        => $this->listUsers((int) $data['approved_by_users_id']),
         ];
     }
 
@@ -107,11 +110,10 @@ final class PurchaseService
         $itemName = self::nullableString($input['item_name'] ?? null, 255);
         $locationId = max(0, (int) ($input['locations_id'] ?? 0));
         $locationCustom = self::nullableString($input['location_custom'] ?? null, 255);
-        $supplierId = max(0, (int) ($input['suppliers_id'] ?? 0));
+        $supplierIds = self::parseIdList($input['suppliers_id'] ?? []);
+        $primarySupplierId = $supplierIds[0] ?? 0;
         $supplierCustom = self::nullableString($input['supplier_custom'] ?? null, 255);
         $paymentDetails = self::nullableString($input['payment_method_details'] ?? null, 255);
-        $approvedByUserId = max(0, (int) ($input['approved_by_users_id'] ?? 0));
-        $approvedByCustom = self::nullableString($input['approved_by_custom'] ?? null, 255);
         $invoiceNumber = self::nullableString($input['invoice_number'] ?? null, 100);
         $notes = self::nullableText($input['notes'] ?? null);
 
@@ -137,15 +139,12 @@ final class PurchaseService
             }
         }
 
-        // Quando um registro nativo é selecionado, limpa o fallback textual se o usuário não informou outro texto
+        // Quando um registro nativo é selecionado, limpa o fallback textual se duplicado
         if ($locationId > 0 && $locationCustom !== null && $locationCustom === $this->lookupLocationName($locationId)) {
             $locationCustom = null;
         }
-        if ($supplierId > 0 && $supplierCustom !== null && $supplierCustom === $this->lookupSupplierName($supplierId)) {
+        if ($primarySupplierId > 0 && $supplierCustom !== null && $supplierCustom === $this->lookupSupplierName($primarySupplierId)) {
             $supplierCustom = null;
-        }
-        if ($approvedByUserId > 0 && $approvedByCustom !== null && $approvedByCustom === $this->lookupUserName($approvedByUserId)) {
-            $approvedByCustom = null;
         }
 
         $now = date('Y-m-d H:i:s');
@@ -156,7 +155,7 @@ final class PurchaseService
             'item_name'              => $itemName,
             'locations_id'           => $locationId,
             'location_custom'        => $locationCustom,
-            'suppliers_id'           => $supplierId,
+            'suppliers_id'           => $primarySupplierId,
             'supplier_custom'        => $supplierCustom,
             'payment_method_details' => $paymentDetails,
             'purchase_date'          => $purchaseDate,
@@ -164,8 +163,8 @@ final class PurchaseService
             'negotiated_value'       => $negotiatedValue,
             'discount_value'         => $discountValue,
             'approval_date'          => $approvalDate,
-            'approved_by_users_id'   => $approvedByUserId,
-            'approved_by_custom'     => $approvedByCustom,
+            'approved_by_users_id'   => 0,
+            'approved_by_custom'     => null,
             'invoice_number'         => $invoiceNumber,
             'notes'                  => $notes,
             'users_id_mod'           => $userId,
@@ -179,13 +178,17 @@ final class PurchaseService
         }
 
         if ($existing !== null) {
-            $this->db->update(Purchase::getTable(), $payload, ['id' => (int) $existing['id']]);
+            $purchaseId = (int) $existing['id'];
+            $this->db->update(Purchase::getTable(), $payload, ['id' => $purchaseId]);
         } else {
             $payload['tickets_id'] = $ticketId;
             $payload['users_id_creation'] = $userId;
             $payload['date_creation'] = $now;
             $this->db->insert(Purchase::getTable(), $payload);
+            $purchaseId = (int) $this->db->insertId();
         }
+
+        $this->syncPurchaseSuppliers($purchaseId, $supplierIds);
 
         $searchService = new TicketSearchService($this->db);
         $ticketRow = $searchService->findSingle($ticketId);
@@ -240,9 +243,10 @@ final class PurchaseService
      * Calcula a situação de preenchimento do registro de compra.
      *
      * @param array<string, mixed>|null $row
+     * @param list<int> $supplierIds
      * @return array{code: string, label: string, badge: string}
      */
-    public static function computeCompletion(?array $row): array
+    public static function computeCompletion(?array $row, array $supplierIds = []): array
     {
         if ($row === null) {
             return [
@@ -260,7 +264,7 @@ final class PurchaseService
             ];
         }
 
-        $anyFilled = false;
+        $anyFilled = $supplierIds !== [];
         $checkColumns = [
             'item_name',
             'type_option_id',
@@ -275,6 +279,7 @@ final class PurchaseService
             'negotiated_value',
             'approved_option_id',
             'approval_date',
+            'approved_by_option_id',
             'approved_by_users_id',
             'approved_by_custom',
             'invoice_option_id',
@@ -287,11 +292,13 @@ final class PurchaseService
             'notes',
         ];
 
-        foreach ($checkColumns as $col) {
-            $val = $row[$col] ?? null;
-            if ($val !== null && $val !== '' && (is_string($val) ? trim($val) !== '' : (float) $val != 0.0)) {
-                $anyFilled = true;
-                break;
+        if (!$anyFilled) {
+            foreach ($checkColumns as $col) {
+                $val = $row[$col] ?? null;
+                if ($val !== null && $val !== '' && (is_string($val) ? trim($val) !== '' : (float) $val != 0.0)) {
+                    $anyFilled = true;
+                    break;
+                }
             }
         }
 
@@ -304,7 +311,9 @@ final class PurchaseService
         }
 
         $hasItem = trim((string) ($row['item_name'] ?? '')) !== '';
-        $hasSupplier = ((int) ($row['suppliers_id'] ?? 0) > 0) || trim((string) ($row['supplier_custom'] ?? '')) !== '';
+        $hasSupplier = $supplierIds !== []
+            || ((int) ($row['suppliers_id'] ?? 0) > 0)
+            || trim((string) ($row['supplier_custom'] ?? '')) !== '';
         $hasDate = trim((string) ($row['purchase_date'] ?? '')) !== '';
         $hasNegotiated = $row['negotiated_value'] !== null && $row['negotiated_value'] !== '';
         $hasClosingStage = ((int) ($row['delivered_option_id'] ?? 0) > 0)
@@ -346,15 +355,30 @@ final class PurchaseService
 
     /**
      * @param array<string, mixed>|null $row
+     * @param list<int> $savedSupplierIds
+     * @param list<int> $nativeSupplierIds
      * @return array<string, mixed>
      */
-    private function buildEditableData(?array $row, int $nativeLocationId, int $nativeSupplierId): array
-    {
+    private function buildEditableData(
+        ?array $row,
+        int $nativeLocationId,
+        array $savedSupplierIds,
+        array $nativeSupplierIds
+    ): array {
         $initial = $row !== null && $row['initial_value'] !== null ? (float) $row['initial_value'] : null;
         $negotiated = $row !== null && $row['negotiated_value'] !== null ? (float) $row['negotiated_value'] : null;
         $discount = $row !== null && $row['discount_value'] !== null
             ? (float) $row['discount_value']
             : (($initial !== null && $negotiated !== null) ? round($initial - $negotiated, 2) : null);
+
+        $supplierIds = $row !== null ? $savedSupplierIds : $nativeSupplierIds;
+        $legacyApprovedBy = '';
+        if ($row !== null && (int) ($row['approved_by_option_id'] ?? 0) <= 0) {
+            $legacyApprovedBy = trim((string) ($row['approved_by_custom'] ?? ''));
+            if ($legacyApprovedBy === '' && (int) ($row['approved_by_users_id'] ?? 0) > 0) {
+                $legacyApprovedBy = $this->lookupUserName((int) $row['approved_by_users_id']);
+            }
+        }
 
         return [
             'id'                         => $row !== null ? (int) $row['id'] : 0,
@@ -362,7 +386,8 @@ final class PurchaseService
             'type_option_id'             => (int) ($row['type_option_id'] ?? 0),
             'locations_id'               => $row !== null ? (int) ($row['locations_id'] ?? 0) : $nativeLocationId,
             'location_custom'            => (string) ($row['location_custom'] ?? ''),
-            'suppliers_id'               => $row !== null ? (int) ($row['suppliers_id'] ?? 0) : $nativeSupplierId,
+            'suppliers_id'               => $supplierIds[0] ?? 0,
+            'supplier_ids'               => $supplierIds,
             'supplier_custom'            => (string) ($row['supplier_custom'] ?? ''),
             'payment_method_option_id'   => (int) ($row['payment_method_option_id'] ?? 0),
             'payment_method_details'     => (string) ($row['payment_method_details'] ?? ''),
@@ -372,8 +397,8 @@ final class PurchaseService
             'discount_value'             => $discount,
             'approved_option_id'         => (int) ($row['approved_option_id'] ?? 0),
             'approval_date'              => (string) ($row['approval_date'] ?? ''),
-            'approved_by_users_id'       => (int) ($row['approved_by_users_id'] ?? 0),
-            'approved_by_custom'         => (string) ($row['approved_by_custom'] ?? ''),
+            'approved_by_option_id'      => (int) ($row['approved_by_option_id'] ?? 0),
+            'approved_by_legacy'         => $legacyApprovedBy,
             'invoice_option_id'          => (int) ($row['invoice_option_id'] ?? 0),
             'invoice_number'             => (string) ($row['invoice_number'] ?? ''),
             'finance_sent_option_id'     => (int) ($row['finance_sent_option_id'] ?? 0),
@@ -438,21 +463,94 @@ final class PurchaseService
         ];
     }
 
-    private function findNativeTicketSupplierId(int $ticketId): int
+    /**
+     * @return list<int>
+     */
+    private function findNativeTicketSupplierIds(int $ticketId): array
     {
         if (!$this->db->tableExists('glpi_suppliers_tickets')) {
-            return 0;
+            return [];
         }
 
-        $row = $this->db->request([
+        $ids = [];
+        foreach ($this->db->request([
             'SELECT' => ['suppliers_id'],
             'FROM'   => 'glpi_suppliers_tickets',
             'WHERE'  => ['tickets_id' => $ticketId],
             'ORDER'  => ['id ASC'],
-            'LIMIT'  => 1,
-        ])->current();
+        ]) as $row) {
+            $sId = (int) ($row['suppliers_id'] ?? 0);
+            if ($sId > 0 && !in_array($sId, $ids, true)) {
+                $ids[] = $sId;
+            }
+        }
 
-        return is_array($row) ? (int) ($row['suppliers_id'] ?? 0) : 0;
+        return $ids;
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function loadPurchaseSupplierIds(int $purchaseId, int $fallbackSupplierId = 0): array
+    {
+        $ids = [];
+        if ($purchaseId > 0 && $this->db->tableExists(Purchase::SUPPLIERS_TABLE)) {
+            foreach ($this->db->request([
+                'SELECT' => ['suppliers_id'],
+                'FROM'   => Purchase::SUPPLIERS_TABLE,
+                'WHERE'  => ['purchases_id' => $purchaseId],
+                'ORDER'  => ['id ASC'],
+            ]) as $row) {
+                $sId = (int) ($row['suppliers_id'] ?? 0);
+                if ($sId > 0 && !in_array($sId, $ids, true)) {
+                    $ids[] = $sId;
+                }
+            }
+        }
+
+        if ($ids === [] && $fallbackSupplierId > 0) {
+            $ids[] = $fallbackSupplierId;
+        }
+
+        return $ids;
+    }
+
+    /**
+     * @param list<int> $supplierIds
+     */
+    private function syncPurchaseSuppliers(int $purchaseId, array $supplierIds): void
+    {
+        if ($purchaseId <= 0 || !$this->db->tableExists(Purchase::SUPPLIERS_TABLE)) {
+            return;
+        }
+
+        $this->db->delete(Purchase::SUPPLIERS_TABLE, ['purchases_id' => $purchaseId]);
+        foreach ($supplierIds as $supplierId) {
+            if ($supplierId > 0) {
+                $this->db->insert(Purchase::SUPPLIERS_TABLE, [
+                    'purchases_id' => $purchaseId,
+                    'suppliers_id' => $supplierId,
+                ]);
+            }
+        }
+    }
+
+    /**
+     * @return list<int>
+     */
+    private static function parseIdList(mixed $raw): array
+    {
+        if (!is_array($raw)) {
+            $raw = [$raw];
+        }
+        $ids = [];
+        foreach ($raw as $item) {
+            $val = (int) $item;
+            if ($val > 0 && !in_array($val, $ids, true)) {
+                $ids[] = $val;
+            }
+        }
+        return $ids;
     }
 
     private function findTicketRequesterName(int $ticketId): string
@@ -489,9 +587,10 @@ final class PurchaseService
     }
 
     /**
+     * @param list<int> $selectedIds
      * @return list<array{id: int, name: string}>
      */
-    private function listSuppliers(int $selectedId = 0): array
+    private function listSuppliers(array $selectedIds = []): array
     {
         if (!$this->db->tableExists('glpi_suppliers')) {
             return [];
@@ -506,7 +605,7 @@ final class PurchaseService
         }
 
         $items = [];
-        $hasSelected = false;
+        $presentIds = [];
         foreach ($this->db->request([
             'SELECT' => ['id', 'name'],
             'FROM'   => 'glpi_suppliers',
@@ -517,16 +616,17 @@ final class PurchaseService
             $name = trim((string) ($row['name'] ?? ''));
             if ($id > 0 && $name !== '') {
                 $items[] = ['id' => $id, 'name' => $name];
-                if ($id === $selectedId) {
-                    $hasSelected = true;
-                }
+                $presentIds[$id] = true;
             }
         }
 
-        if ($selectedId > 0 && !$hasSelected) {
-            $selectedName = $this->lookupSupplierName($selectedId);
-            if ($selectedName !== '') {
-                array_unshift($items, ['id' => $selectedId, 'name' => $selectedName]);
+        foreach ($selectedIds as $selectedId) {
+            if ($selectedId > 0 && !isset($presentIds[$selectedId])) {
+                $selectedName = $this->lookupSupplierName($selectedId);
+                if ($selectedName !== '') {
+                    array_unshift($items, ['id' => $selectedId, 'name' => $selectedName]);
+                    $presentIds[$selectedId] = true;
+                }
             }
         }
 

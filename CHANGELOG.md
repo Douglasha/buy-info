@@ -4,6 +4,19 @@ Todas as mudanças relevantes do plugin **Gestão de Compras (`buyinfo`)** serã
 
 O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o versionamento segue [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
+## [1.2.0] - 2026-12-30
+
+### Adicionado
+- **Múltiplos fornecedores por compra**: nova tabela relacional `glpi_plugin_buyinfo_purchases_suppliers` (criada e populada automaticamente via backfill), seleção múltipla com tags no drawer e na aba do chamado, e exibição/filtragem consolidada.
+- **Exportação nativa em XLSX** (`XlsxExporter`): substitui o CSV por planilha Excel `.xlsx` real com cabeçalho estilizado, congelamento da linha de títulos, auto-filtro, larguras automáticas e valores monetários numéricos (`R$`).
+- **Pesquisa em todos os campos de seleção**: Select2 com campo de busca ativo em todos os selects do drawer lateral, aba do chamado e filtros principais do painel.
+- **Filtro Avaliação do fornecedor** substituindo "Status chamado" no painel (`Atende`, `Atende parcialmente`, `Não atende`, `Sem avaliação`) e coluna **Avaliação** na tabela com detalhe das 3 respostas ISO 9001 no tooltip.
+- Lista configurável dedicada **Aprovado por** com opções de regra de negócio: `Diretoria`, `Superintendente` e `Compras` (desvinculada dos usuários nativos do GLPI).
+
+### Alterado
+- Padronização das 3 perguntas de avaliação do fornecedor para conformidade **ISO 9001**: `Atende`, `Atende parcialmente` e `Não atende`, com sincronização automática das opções existentes em `OptionRepository::syncStandardLists()`.
+- Atualizada a migração do plugin Fields (`FieldsMigrator`) para mapear `Aprovado por` na nova lista `aprovado_por` e sincronizar a tabela relacional de fornecedores.
+
 ## [1.1.0] - 2026-12-23
 
 ### Adicionado

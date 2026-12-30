@@ -148,8 +148,53 @@
     drawerAlert.appendChild(box);
   };
 
+  const destroySelect2In = (container) => {
+    if (!container || !window.jQuery || !window.jQuery.fn || !window.jQuery.fn.select2) return;
+    const $ = window.jQuery;
+    $(container).find('select.select2-hidden-accessible').each(function () {
+      try {
+        $(this).select2('destroy');
+      } catch {
+        // Ignora caso já tenha sido removido do DOM
+      }
+    });
+  };
+
+  const initSelect2In = (container, selector, dropdownParentEl) => {
+    if (!container || !window.jQuery || !window.jQuery.fn || !window.jQuery.fn.select2) return;
+    const $ = window.jQuery;
+    $(container).find(selector).each(function () {
+      const $el = $(this);
+      if ($el.hasClass('select2-hidden-accessible')) {
+        $el.select2('destroy');
+      }
+      const isMultiple = Boolean($el.prop('multiple'));
+      const isDisabled = Boolean($el.prop('disabled'));
+      const opts = {
+        width: '100%',
+        placeholder: $el.data('placeholder') || 'Selecione...',
+        allowClear: !isMultiple && !isDisabled,
+        closeOnSelect: !isMultiple,
+        minimumResultsForSearch: 0,
+        language: {
+          noResults: () => 'Nenhum resultado encontrado',
+          searching: () => 'Pesquisando...',
+        },
+      };
+      if (dropdownParentEl) {
+        opts.dropdownParent = $(dropdownParentEl);
+      }
+      $el.select2(opts);
+    });
+  };
+
+  // Inicializa busca nos selects de filtro do painel
+  initSelect2In(filterForm, 'select.buyinfo-filter-select2', null);
+
   const bindDrawerFormEvents = () => {
     if (!drawerBody) return;
+
+    initSelect2In(drawerBody, 'select.buyinfo-select2', drawer);
 
     const initialInput = drawerBody.querySelector('[data-buyinfo-money="initial"]');
     const negotiatedInput = drawerBody.querySelector('[data-buyinfo-money="negotiated"]');
@@ -297,6 +342,7 @@
 
   const closeDrawer = () => {
     if (!drawer || !backdrop) return;
+    destroySelect2In(drawerBody);
     drawer.classList.remove('is-open');
     drawer.setAttribute('aria-hidden', 'true');
     backdrop.classList.remove('is-open');
@@ -384,6 +430,25 @@
     setText('tipo_label', p.tipo_label);
     setText('local_label', p.local_label);
     setText('fornecedor_label', p.fornecedor_label);
+
+    const evalCell = row.querySelector('[data-col="evaluation_summary"]');
+    if (evalCell) {
+      evalCell.innerHTML = '';
+      const ev = p.evaluation_summary || {};
+      if (ev.badge) {
+        const badge = document.createElement('span');
+        badge.className = `badge ${ev.badge}`;
+        badge.title = ev.tooltip || '';
+        badge.textContent = ev.label || '—';
+        evalCell.appendChild(badge);
+      } else {
+        const dash = document.createElement('span');
+        dash.className = 'text-secondary';
+        dash.textContent = '—';
+        evalCell.appendChild(dash);
+      }
+    }
+
     setText('purchase_date', formatDateBR(p.purchase_date));
     setText('approval_date', formatDateBR(p.approval_date));
     setText('initial_value', p.initial_value !== null && p.initial_value !== undefined ? formatBRL(p.initial_value) : '—');
@@ -483,6 +548,7 @@
       showToast(data.message || 'Informações atualizadas com sucesso.');
 
       if (action === 'reopen' && data.html) {
+        destroySelect2In(drawerBody);
         drawerBody.innerHTML = data.html;
         bindDrawerFormEvents();
         setDrawerSubtitle(data.ticket.status_name, data.completion);

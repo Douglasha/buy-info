@@ -12,6 +12,8 @@ use Ticket;
 
 final class Purchase extends CommonDBTM
 {
+    public const SUPPLIERS_TABLE = 'glpi_plugin_buyinfo_purchases_suppliers';
+
     public static $rightname = Rights::RIGHT_PURCHASE;
 
     private static bool $schemaChecked = false;
@@ -140,11 +142,21 @@ final class Purchase extends CommonDBTM
             return;
         }
 
+        $defaultCharset = method_exists(DBConnection::class, 'getDefaultCharset')
+            ? DBConnection::getDefaultCharset()
+            : 'utf8mb4';
+        $defaultCollation = method_exists(DBConnection::class, 'getDefaultCollation')
+            ? DBConnection::getDefaultCollation()
+            : 'utf8mb4_unicode_ci';
         $defaultKeySign = method_exists(DBConnection::class, 'getDefaultPrimaryKeySignOption')
             ? DBConnection::getDefaultPrimaryKeySignOption()
             : 'unsigned';
 
         $alterParts = [];
+        if (!$db->fieldExists($table, 'approved_by_option_id')) {
+            $alterParts[] = "ADD COLUMN `approved_by_option_id` int {$defaultKeySign} DEFAULT NULL AFTER `approval_date`";
+            $alterParts[] = "ADD KEY `idx_approved_by_option_id` (`approved_by_option_id`)";
+        }
         if (!$db->fieldExists($table, 'is_finalized')) {
             $alterParts[] = "ADD COLUMN `is_finalized` tinyint(1) NOT NULL DEFAULT 0 AFTER `notes`";
             $alterParts[] = "ADD KEY `idx_is_finalized` (`is_finalized`)";
@@ -158,6 +170,39 @@ final class Purchase extends CommonDBTM
 
         if ($alterParts !== []) {
             $db->doQuery("ALTER TABLE `{$table}` " . implode(', ', $alterParts));
+        }
+
+        $pivotTable = self::SUPPLIERS_TABLE;
+        if (!$db->tableExists($pivotTable)) {
+            $sql = "CREATE TABLE `{$pivotTable}` (
+                `id` int {$defaultKeySign} NOT NULL AUTO_INCREMENT,
+                `purchases_id` int {$defaultKeySign} NOT NULL,
+                `suppliers_id` int {$defaultKeySign} NOT NULL,
+                PRIMARY KEY (`id`),
+                UNIQUE KEY `unicity_purchase_supplier` (`purchases_id`, `suppliers_id`),
+                KEY `idx_suppliers_id` (`suppliers_id`)
+            ) ENGINE=InnoDB DEFAULT CHARSET={$defaultCharset} COLLATE={$defaultCollation} ROW_FORMAT=DYNAMIC";
+            $db->doQuery($sql);
+
+            // Backfill automático de compras já cadastradas com fornecedor único
+            try {
+                $db->doQuery(
+                    "INSERT IGNORE INTO `{$pivotTable}` (`purchases_id`, `suppliers_id`)
+                     SELECT `id`, `suppliers_id` FROM `{$table}` WHERE `suppliers_id` > 0"
+                );
+            } catch (\Throwable) {
+                // Ignora caso não existam registros ainda.
+            }
+        }
+
+        // Sincroniza listas padrão da v1.2.0 (Aprovado por e ISO 9001) uma única vez
+        if (Config::getSchemaSyncVersion() !== '1.2.0') {
+            try {
+                (new OptionRepository($db))->syncStandardLists();
+                Config::setSchemaSyncVersion('1.2.0');
+            } catch (\Throwable) {
+                // Mantém o sistema operacional mesmo se a sincronização falhar.
+            }
         }
     }
 }

@@ -16,7 +16,8 @@ final class RequestParameters
         public readonly ?string $fornecedor = null,
         public readonly ?string $status = null,
         public readonly ?string $unidadeDestino = null,
-        public readonly ?string $situacao = null
+        public readonly ?string $situacao = null,
+        public readonly ?string $avaliacao = null
     ) {
     }
 
@@ -32,6 +33,7 @@ final class RequestParameters
         $status = self::optionalString($query, 'status');
         $unidadeDestino = self::optionalString($query, 'unidade_destino') ?? self::optionalString($query, 'unidade');
         $situacao = self::optionalString($query, 'situacao');
+        $avaliacao = self::optionalString($query, 'avaliacao') ?? self::optionalString($query, 'avaliacao_fornecedor');
 
         $dataInicio = self::dateTime($inicioRaw, false);
         if ($inicioRaw !== null && $dataInicio === null) {
@@ -71,6 +73,10 @@ final class RequestParameters
             $situacao = null;
         }
 
+        if ($avaliacao !== null && !in_array($avaliacao, ['atende', 'parcial', 'nao_atende', 'sem_avaliacao'], true)) {
+            $avaliacao = null;
+        }
+
         return new self(
             $competencia,
             $dataInicio,
@@ -81,7 +87,8 @@ final class RequestParameters
             $fornecedor,
             $status,
             $unidadeDestino,
-            $situacao
+            $situacao,
+            $avaliacao
         );
     }
 

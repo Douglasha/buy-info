@@ -111,6 +111,14 @@ final class TicketSearchService
             );
         }
 
+        if ($parameters->avaliacao !== null && $parameters->avaliacao !== '') {
+            $evalFilter = $parameters->avaliacao;
+            $tickets = array_filter(
+                $tickets,
+                static fn(array $ticket): bool => (string) ($ticket['purchase']['evaluation_summary']['code'] ?? 'sem_avaliacao') === $evalFilter
+            );
+        }
+
         if ($parameters->dataAprovacaoInicio !== null || $parameters->dataAprovacaoFim !== null) {
             $inicioTs = self::parseTimestamp($parameters->dataAprovacaoInicio, false);
             $fimTs = self::parseTimestamp($parameters->dataAprovacaoFim, true);
@@ -233,6 +241,14 @@ final class TicketSearchService
 
         $ticketIds = array_keys($tickets);
         $purchaseRows = $this->loadPurchaseRows($ticketIds);
+        $purchaseIds = [];
+        foreach ($purchaseRows as $pRow) {
+            $pId = (int) ($pRow['id'] ?? 0);
+            if ($pId > 0) {
+                $purchaseIds[] = $pId;
+            }
+        }
+        $purchaseSupplierIdsMap = $this->loadPurchaseSuppliersMap($purchaseIds);
         $optionMap = (new OptionRepository($this->db))->getNameMap();
         $nativeSuppliers = $this->loadNativeSuppliers($ticketIds);
 
@@ -246,11 +262,15 @@ final class TicketSearchService
             }
             $pRow = $purchaseRows[$ticketId] ?? null;
             if ($pRow !== null) {
+                $pId = (int) ($pRow['id'] ?? 0);
                 if ((int) ($pRow['locations_id'] ?? 0) > 0) {
                     $locationIds[(int) $pRow['locations_id']] = (int) $pRow['locations_id'];
                 }
                 if ((int) ($pRow['suppliers_id'] ?? 0) > 0) {
                     $supplierIds[(int) $pRow['suppliers_id']] = (int) $pRow['suppliers_id'];
+                }
+                foreach ($purchaseSupplierIdsMap[$pId] ?? [] as $sId) {
+                    $supplierIds[$sId] = $sId;
                 }
                 if ((int) ($pRow['approved_by_users_id'] ?? 0) > 0) {
                     $userIds[(int) $pRow['approved_by_users_id']] = (int) $pRow['approved_by_users_id'];
@@ -264,7 +284,13 @@ final class TicketSearchService
 
         foreach ($tickets as $ticketId => &$ticket) {
             $pRow = $purchaseRows[$ticketId] ?? null;
-            $ticket['completion'] = PurchaseService::computeCompletion($pRow);
+            $pId = $pRow !== null ? (int) ($pRow['id'] ?? 0) : 0;
+            $linkedSupplierIds = $pId > 0 ? ($purchaseSupplierIdsMap[$pId] ?? []) : [];
+            if ($linkedSupplierIds === [] && $pRow !== null && (int) ($pRow['suppliers_id'] ?? 0) > 0) {
+                $linkedSupplierIds = [(int) $pRow['suppliers_id']];
+            }
+
+            $ticket['completion'] = PurchaseService::computeCompletion($pRow, $linkedSupplierIds);
 
             $nativeLocationName = $locationNames[(int) $ticket['locations_id']] ?? '';
             $nativeSupplierName = $nativeSuppliers[$ticketId] ?? '';
@@ -285,18 +311,31 @@ final class TicketSearchService
                 $localLabel = $nativeLocationName;
             }
 
-            $supId = (int) ($pRow['suppliers_id'] ?? 0);
-            $supplierLabel = ($supId > 0 && isset($supplierNames[$supId]))
-                ? $supplierNames[$supId]
-                : trim((string) ($pRow['supplier_custom'] ?? ''));
-            if ($supplierLabel === '') {
-                $supplierLabel = $nativeSupplierName;
+            $resolvedSuppliers = [];
+            foreach ($linkedSupplierIds as $sId) {
+                if (isset($supplierNames[$sId]) && $supplierNames[$sId] !== '') {
+                    $resolvedSuppliers[] = $supplierNames[$sId];
+                }
             }
+            $customSupplier = trim((string) ($pRow['supplier_custom'] ?? ''));
+            if ($customSupplier !== '' && !in_array($customSupplier, $resolvedSuppliers, true)) {
+                $resolvedSuppliers[] = $customSupplier;
+            }
+            $supplierLabel = $resolvedSuppliers !== []
+                ? implode(', ', array_unique($resolvedSuppliers))
+                : $nativeSupplierName;
 
-            $appUserId = (int) ($pRow['approved_by_users_id'] ?? 0);
-            $approvedByLabel = ($appUserId > 0 && isset($userNames[$appUserId]))
-                ? $userNames[$appUserId]
-                : trim((string) ($pRow['approved_by_custom'] ?? ''));
+            $approvedByOptId = (int) ($pRow['approved_by_option_id'] ?? 0);
+            $approvedByLabel = $approvedByOptId > 0 ? ($optionMap[$approvedByOptId] ?? '') : '';
+            if ($approvedByLabel === '') {
+                $approvedByLabel = trim((string) ($pRow['approved_by_custom'] ?? ''));
+            }
+            if ($approvedByLabel === '') {
+                $appUserId = (int) ($pRow['approved_by_users_id'] ?? 0);
+                if ($appUserId > 0 && isset($userNames[$appUserId])) {
+                    $approvedByLabel = $userNames[$appUserId];
+                }
+            }
 
             $paymentOpt = $optionMap[(int) ($pRow['payment_method_option_id'] ?? 0)] ?? '';
             $paymentDetails = trim((string) ($pRow['payment_method_details'] ?? ''));
@@ -318,6 +357,10 @@ final class TicketSearchService
                 ? (float) $pRow['discount_value']
                 : (($initial !== null && $negotiated !== null) ? round($initial - $negotiated, 2) : null);
 
+            $acqEval = $optionMap[(int) ($pRow['acquisition_eval_option_id'] ?? 0)] ?? '';
+            $costBenefit = $optionMap[(int) ($pRow['cost_benefit_option_id'] ?? 0)] ?? '';
+            $finalResult = $optionMap[(int) ($pRow['final_result_option_id'] ?? 0)] ?? '';
+
             $ticket['purchase'] = [
                 'has_record'               => true,
                 'is_finalized'             => (int) ($pRow['is_finalized'] ?? 0) === 1,
@@ -337,9 +380,10 @@ final class TicketSearchService
                 'invoice_number'           => $invoiceNumber,
                 'finance_sent_label'       => $optionMap[(int) ($pRow['finance_sent_option_id'] ?? 0)] ?? '',
                 'delivered_label'          => $optionMap[(int) ($pRow['delivered_option_id'] ?? 0)] ?? '',
-                'acquisition_eval_label'   => $optionMap[(int) ($pRow['acquisition_eval_option_id'] ?? 0)] ?? '',
-                'cost_benefit_label'       => $optionMap[(int) ($pRow['cost_benefit_option_id'] ?? 0)] ?? '',
-                'final_result_label'       => $optionMap[(int) ($pRow['final_result_option_id'] ?? 0)] ?? '',
+                'acquisition_eval_label'   => $acqEval,
+                'cost_benefit_label'       => $costBenefit,
+                'final_result_label'       => $finalResult,
+                'evaluation_summary'       => self::computeEvaluationSummary($acqEval, $costBenefit, $finalResult),
                 'notes'                    => (string) ($pRow['notes'] ?? ''),
             ];
         }
@@ -375,8 +419,119 @@ final class TicketSearchService
             'acquisition_eval_label' => '',
             'cost_benefit_label'     => '',
             'final_result_label'     => '',
+            'evaluation_summary'     => self::computeEvaluationSummary('', '', ''),
             'notes'                  => '',
         ];
+    }
+
+    /**
+     * Consolida as 3 avaliações ISO 9001 do fornecedor para exibição e filtro no painel.
+     *
+     * @return array{code: string, label: string, badge: string, tooltip: string}
+     */
+    public static function computeEvaluationSummary(string $acq, string $cost, string $final): array
+    {
+        $entries = [
+            'Aquisição/recebimento' => trim($acq),
+            'Custo-benefício'       => trim($cost),
+            'Resultado final'       => trim($final),
+        ];
+
+        $filled = array_filter($entries, static fn(string $v): bool => $v !== '');
+        if ($filled === []) {
+            return [
+                'code'    => 'sem_avaliacao',
+                'label'   => '—',
+                'badge'   => '',
+                'tooltip' => 'Sem avaliação registrada',
+            ];
+        }
+
+        $tooltipParts = [];
+        foreach ($entries as $label => $val) {
+            $tooltipParts[] = $label . ': ' . ($val !== '' ? $val : '—');
+        }
+        $tooltip = implode(' | ', $tooltipParts);
+
+        $hasNaoAtende = false;
+        $hasParcial = false;
+        $allAtende = true;
+
+        foreach ($filled as $val) {
+            $norm = Dashboard::normalize($val);
+            if (str_contains($norm, 'nao atende')) {
+                $hasNaoAtende = true;
+                $allAtende = false;
+            } elseif (str_contains($norm, 'parcial')) {
+                $hasParcial = true;
+                $allAtende = false;
+            } elseif (str_contains($norm, 'atende')) {
+                // Conforme
+            } else {
+                $allAtende = false;
+            }
+        }
+
+        if ($hasNaoAtende) {
+            return [
+                'code'    => 'nao_atende',
+                'label'   => 'Não atende',
+                'badge'   => 'bg-red-lt',
+                'tooltip' => $tooltip,
+            ];
+        }
+
+        if ($hasParcial) {
+            return [
+                'code'    => 'parcial',
+                'label'   => 'Atende parcialmente',
+                'badge'   => 'bg-yellow-lt',
+                'tooltip' => $tooltip,
+            ];
+        }
+
+        if ($allAtende) {
+            return [
+                'code'    => 'atende',
+                'label'   => 'Atende',
+                'badge'   => 'bg-green-lt',
+                'tooltip' => $tooltip,
+            ];
+        }
+
+        return [
+            'code'    => 'outro',
+            'label'   => (string) reset($filled),
+            'badge'   => 'bg-secondary-lt',
+            'tooltip' => $tooltip,
+        ];
+    }
+
+    /**
+     * @param list<int> $purchaseIds
+     * @return array<int, list<int>>
+     */
+    private function loadPurchaseSuppliersMap(array $purchaseIds): array
+    {
+        if ($purchaseIds === [] || !$this->db->tableExists(Purchase::SUPPLIERS_TABLE)) {
+            return [];
+        }
+
+        $map = [];
+        foreach ($this->db->request([
+            'SELECT' => ['purchases_id', 'suppliers_id'],
+            'FROM'   => Purchase::SUPPLIERS_TABLE,
+            'WHERE'  => ['purchases_id' => $purchaseIds],
+            'ORDER'  => ['id ASC'],
+        ]) as $row) {
+            $pId = (int) ($row['purchases_id'] ?? 0);
+            $sId = (int) ($row['suppliers_id'] ?? 0);
+            if ($pId > 0 && $sId > 0) {
+                $map[$pId][] = $sId;
+            }
+        }
+
+        return $map;
     }
 
     /**

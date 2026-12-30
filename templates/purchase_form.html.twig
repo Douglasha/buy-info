@@ -63,8 +63,8 @@
             </div>
             <div class="col-12 col-md-4">
                 <label class="form-label">Tipo</label>
-                <select class="form-select" name="type_option_id" {{ disabledAttr }}>
-                    <option value="">Selecione...</option>
+                <select class="form-select buyinfo-select2" name="type_option_id" data-placeholder="Selecione..." {{ disabledAttr }}>
+                    <option value=""></option>
                     {% for opt in lists.tipo %}
                         <option value="{{ opt.id }}" {{ p.type_option_id == opt.id ? 'selected' : '' }}>
                             {{ opt.name }}{{ not opt.is_active ? ' (inativo)' : '' }}
@@ -83,8 +83,8 @@
                         </button>
                     {% endif %}
                 </div>
-                <select class="form-select" name="locations_id" {{ disabledAttr }}>
-                    <option value="0">Selecione uma localização...</option>
+                <select class="form-select buyinfo-select2" name="locations_id" data-placeholder="Pesquise uma localização..." {{ disabledAttr }}>
+                    <option value="0"></option>
                     {% for loc in context.locations %}
                         <option value="{{ loc.id }}" {{ p.locations_id == loc.id ? 'selected' : '' }}>
                             {{ loc.name }}
@@ -99,7 +99,7 @@
 
             <div class="col-12 col-md-6">
                 <div class="d-flex justify-content-between align-items-center">
-                    <label class="form-label mb-1">Fornecedor</label>
+                    <label class="form-label mb-1">Fornecedor(es)</label>
                     {% if isEditable %}
                         <button type="button" class="btn btn-link btn-sm p-0 small buyinfo-toggle-custom"
                                 data-target="supplier_custom_wrap">
@@ -107,24 +107,24 @@
                         </button>
                     {% endif %}
                 </div>
-                <select class="form-select" name="suppliers_id" {{ disabledAttr }}>
-                    <option value="0">Selecione um fornecedor...</option>
+                <select class="form-select buyinfo-select2" name="suppliers_id[]" multiple
+                        data-placeholder="Pesquise e selecione um ou mais fornecedores..." {{ disabledAttr }}>
                     {% for sup in context.suppliers %}
-                        <option value="{{ sup.id }}" {{ p.suppliers_id == sup.id ? 'selected' : '' }}>
+                        <option value="{{ sup.id }}" {{ sup.id in p.supplier_ids ? 'selected' : '' }}>
                             {{ sup.name }}
                         </option>
                     {% endfor %}
                 </select>
                 <div class="mt-2 {{ p.supplier_custom ? '' : 'd-none' }}" data-custom-wrap="supplier_custom_wrap">
                     <input type="text" class="form-control form-control-sm" name="supplier_custom" maxlength="255"
-                           value="{{ p.supplier_custom }}" placeholder="Nome do fornecedor (se não cadastrado no GLPI)" {{ disabledAttr }}>
+                           value="{{ p.supplier_custom }}" placeholder="Fornecedor adicional (se não cadastrado no GLPI)" {{ disabledAttr }}>
                 </div>
             </div>
 
             <div class="col-12 col-md-5">
                 <label class="form-label">Forma de pagamento</label>
-                <select class="form-select" name="payment_method_option_id" {{ disabledAttr }}>
-                    <option value="">Selecione...</option>
+                <select class="form-select buyinfo-select2" name="payment_method_option_id" data-placeholder="Selecione..." {{ disabledAttr }}>
+                    <option value=""></option>
                     {% for opt in lists.forma_pagamento %}
                         <option value="{{ opt.id }}" {{ p.payment_method_option_id == opt.id ? 'selected' : '' }}>
                             {{ opt.name }}{{ not opt.is_active ? ' (inativo)' : '' }}
@@ -186,8 +186,8 @@
         <div class="row g-3">
             <div class="col-6 col-md-4">
                 <label class="form-label">Aprovado</label>
-                <select class="form-select" name="approved_option_id" {{ disabledAttr }}>
-                    <option value="">Selecione...</option>
+                <select class="form-select buyinfo-select2" name="approved_option_id" data-placeholder="Selecione..." {{ disabledAttr }}>
+                    <option value=""></option>
                     {% for opt in lists.aprovado %}
                         <option value="{{ opt.id }}" {{ p.approved_option_id == opt.id ? 'selected' : '' }}>
                             {{ opt.name }}{{ not opt.is_active ? ' (inativo)' : '' }}
@@ -201,33 +201,24 @@
                        value="{{ p.approval_date }}" {{ disabledAttr }}>
             </div>
             <div class="col-12 col-md-4">
-                <div class="d-flex justify-content-between align-items-center">
-                    <label class="form-label mb-1">Aprovado por</label>
-                    {% if isEditable %}
-                        <button type="button" class="btn btn-link btn-sm p-0 small buyinfo-toggle-custom"
-                                data-target="approved_by_custom_wrap">
-                            {{ p.approved_by_custom ? 'Ocultar' : 'Outro' }}
-                        </button>
-                    {% endif %}
-                </div>
-                <select class="form-select" name="approved_by_users_id" {{ disabledAttr }}>
-                    <option value="0">Selecione um usuário...</option>
-                    {% for usr in context.users %}
-                        <option value="{{ usr.id }}" {{ p.approved_by_users_id == usr.id ? 'selected' : '' }}>
-                            {{ usr.name }}
+                <label class="form-label">Aprovado por</label>
+                <select class="form-select buyinfo-select2" name="approved_by_option_id" data-placeholder="Selecione..." {{ disabledAttr }}>
+                    <option value=""></option>
+                    {% for opt in lists.aprovado_por %}
+                        <option value="{{ opt.id }}" {{ p.approved_by_option_id == opt.id ? 'selected' : '' }}>
+                            {{ opt.name }}{{ not opt.is_active ? ' (inativo)' : '' }}
                         </option>
                     {% endfor %}
                 </select>
-                <div class="mt-2 {{ p.approved_by_custom ? '' : 'd-none' }}" data-custom-wrap="approved_by_custom_wrap">
-                    <input type="text" class="form-control form-control-sm" name="approved_by_custom" maxlength="255"
-                           value="{{ p.approved_by_custom }}" placeholder="Nome do aprovador" {{ disabledAttr }}>
-                </div>
+                {% if p.approved_by_legacy %}
+                    <div class="form-hint small mt-1">Registro anterior: {{ p.approved_by_legacy }}</div>
+                {% endif %}
             </div>
 
             <div class="col-6 col-md-3">
                 <label class="form-label">Nota fiscal</label>
-                <select class="form-select" name="invoice_option_id" {{ disabledAttr }}>
-                    <option value="">Selecione...</option>
+                <select class="form-select buyinfo-select2" name="invoice_option_id" data-placeholder="Selecione..." {{ disabledAttr }}>
+                    <option value=""></option>
                     {% for opt in lists.nota_fiscal %}
                         <option value="{{ opt.id }}" {{ p.invoice_option_id == opt.id ? 'selected' : '' }}>
                             {{ opt.name }}{{ not opt.is_active ? ' (inativo)' : '' }}
@@ -242,8 +233,8 @@
             </div>
             <div class="col-6 col-md-3">
                 <label class="form-label">Envio financeiro</label>
-                <select class="form-select" name="finance_sent_option_id" {{ disabledAttr }}>
-                    <option value="">Selecione...</option>
+                <select class="form-select buyinfo-select2" name="finance_sent_option_id" data-placeholder="Selecione..." {{ disabledAttr }}>
+                    <option value=""></option>
                     {% for opt in lists.envio_financeiro %}
                         <option value="{{ opt.id }}" {{ p.finance_sent_option_id == opt.id ? 'selected' : '' }}>
                             {{ opt.name }}{{ not opt.is_active ? ' (inativo)' : '' }}
@@ -253,8 +244,8 @@
             </div>
             <div class="col-6 col-md-3">
                 <label class="form-label">Entregue</label>
-                <select class="form-select" name="delivered_option_id" {{ disabledAttr }}>
-                    <option value="">Selecione...</option>
+                <select class="form-select buyinfo-select2" name="delivered_option_id" data-placeholder="Selecione..." {{ disabledAttr }}>
+                    <option value=""></option>
                     {% for opt in lists.entregue %}
                         <option value="{{ opt.id }}" {{ p.delivered_option_id == opt.id ? 'selected' : '' }}>
                             {{ opt.name }}{{ not opt.is_active ? ' (inativo)' : '' }}
@@ -265,16 +256,16 @@
         </div>
     </div>
 
-    {# Seção 4: Avaliação pós-compra e observações #}
+    {# Seção 4: Avaliação pós-compra (ISO 9001) e observações #}
     <div class="buyinfo-section mb-2">
         <div class="buyinfo-section-title">
-            <i class="ti ti-star me-1 text-primary"></i>Avaliação pós-compra e observações
+            <i class="ti ti-star me-1 text-primary"></i>Avaliação do fornecedor (ISO 9001) e observações
         </div>
         <div class="row g-3">
             <div class="col-12 col-md-4">
                 <label class="form-label">Aquisição / recebimento</label>
-                <select class="form-select" name="acquisition_eval_option_id" {{ disabledAttr }}>
-                    <option value="">Selecione...</option>
+                <select class="form-select buyinfo-select2" name="acquisition_eval_option_id" data-placeholder="Selecione..." {{ disabledAttr }}>
+                    <option value=""></option>
                     {% for opt in lists.avaliacao_aquisicao %}
                         <option value="{{ opt.id }}" {{ p.acquisition_eval_option_id == opt.id ? 'selected' : '' }}>
                             {{ opt.name }}{{ not opt.is_active ? ' (inativo)' : '' }}
@@ -284,8 +275,8 @@
             </div>
             <div class="col-12 col-md-4">
                 <label class="form-label">Custo-benefício</label>
-                <select class="form-select" name="cost_benefit_option_id" {{ disabledAttr }}>
-                    <option value="">Selecione...</option>
+                <select class="form-select buyinfo-select2" name="cost_benefit_option_id" data-placeholder="Selecione..." {{ disabledAttr }}>
+                    <option value=""></option>
                     {% for opt in lists.custo_beneficio %}
                         <option value="{{ opt.id }}" {{ p.cost_benefit_option_id == opt.id ? 'selected' : '' }}>
                             {{ opt.name }}{{ not opt.is_active ? ' (inativo)' : '' }}
@@ -295,8 +286,8 @@
             </div>
             <div class="col-12 col-md-4">
                 <label class="form-label">Resultado final</label>
-                <select class="form-select" name="final_result_option_id" {{ disabledAttr }}>
-                    <option value="">Selecione...</option>
+                <select class="form-select buyinfo-select2" name="final_result_option_id" data-placeholder="Selecione..." {{ disabledAttr }}>
+                    <option value=""></option>
                     {% for opt in lists.resultado_final %}
                         <option value="{{ opt.id }}" {{ p.final_result_option_id == opt.id ? 'selected' : '' }}>
                             {{ opt.name }}{{ not opt.is_active ? ' (inativo)' : '' }}

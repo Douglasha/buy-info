@@ -4,14 +4,15 @@ Plugin nativo para GLPI 10/11 que substitui o uso de campos adicionais externos 
 
 ## Principais recursos
 
-- **Armazenamento 100% nativo** em tabelas próprias (`glpi_plugin_buyinfo_purchases` e `glpi_plugin_buyinfo_options`), sem depender do plugin Fields.
-- **Preenchimento direto na lista de chamados**: ao clicar em qualquer chamado no painel **Gestão de Compras**, um drawer lateral abre o formulário completo sem sair da página nem perder os filtros aplicados.
+- **Armazenamento 100% nativo** em tabelas próprias (`glpi_plugin_buyinfo_purchases`, `glpi_plugin_buyinfo_purchases_suppliers` e `glpi_plugin_buyinfo_options`), sem depender do plugin Fields.
+- **Preenchimento direto na lista de chamados**: ao clicar em qualquer chamado no painel **Gestão de Compras**, um drawer lateral abre o formulário completo (com busca nos campos de seleção, suporte a múltiplos fornecedores e botões **Salvar**, **Salvar e finalizar** e **Reabrir para edição**).
 - **Aba sincronizada no Chamado (`Ticket`)**: exibe automaticamente a aba **Informações da Compra** em chamados das categorias configuradas (ou que já tenham registro salvo), gravando na mesma base de dados.
 - **Cálculo automático de economia**: diferença entre Valor inicial e Valor negociado (em R$ e %) exibida em tempo real no formulário e consolidada nos KPIs do painel.
-- **Reaproveitamento de cadastros nativos do GLPI**: Fornecedor (`glpi_suppliers`), Local de uso (`glpi_locations`) e Aprovado por (`glpi_users`), com campo auxiliar opcional quando houver exceções ou dados legados.
-- **Listas configuráveis no plugin**: gerenciamento de opções (criar, renomear, ordenar, desativar/ativar) para Tipo, Forma de pagamento, Aprovado, Nota fiscal, Envio financeiro, Entregue e Avaliações pós-compra.
+- **Reaproveitamento de cadastros nativos do GLPI**: Fornecedor(es) (`glpi_suppliers`, com seleção múltipla) e Local de uso (`glpi_locations`), com campo auxiliar opcional quando houver exceções.
+- **Regras de negócio e ISO 9001**: campo **Aprovado por** padronizado (`Diretoria`, `Superintendente`, `Compras`) e as 3 perguntas de avaliação do fornecedor padronizadas (`Atende`, `Atende parcialmente`, `Não atende`), com filtro dedicado no painel.
+- **Listas configuráveis no plugin**: gerenciamento de opções (criar, renomear, ordenar, desativar/ativar) para todas as listas do processo.
 - **Migração assistida do plugin Fields**: diagnóstico, simulação (*dry-run*) e importação idempotente dos registros antigos do bloco `Informações da compra`.
-- **Exportação CSV** compatível com Excel (UTF-8 com BOM e separador `;`), respeitando os filtros ativos.
+- **Exportação XLSX nativa**: gera planilha Excel (`.xlsx`) formatada com cabeçalho estilizado, painel congelado, auto-filtro e valores monetários numéricos reais, preservando os filtros aplicados.
 - **Integração com Unimed Hub**: aparece automaticamente em **Aplicações Unimed** quando `unimedhub` estiver ativo (ou em **Ferramentas** caso contrário), podendo coexistir com o plugin `compras` durante a transição.
 
 ## Requisitos

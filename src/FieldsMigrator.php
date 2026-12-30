@@ -22,6 +22,9 @@ final class FieldsMigrator
         'aprovado' => [
             ['column' => 'plugin_fields_aprovadofielddropdowns_id', 'table' => 'glpi_plugin_fields_aprovadofielddropdowns'],
         ],
+        'aprovado_por' => [
+            ['column' => 'plugin_fields_aprovadoporfielddropdowns_id', 'table' => 'glpi_plugin_fields_aprovadoporfielddropdowns'],
+        ],
         'nota_fiscal' => [
             ['column' => 'plugin_fields_notafiscalfielddropdowns_id', 'table' => 'glpi_plugin_fields_notafiscalfielddropdowns'],
         ],
@@ -75,6 +78,7 @@ final class FieldsMigrator
 
     public function __construct(private readonly DBmysql $db)
     {
+        Purchase::ensureSchema($this->db);
     }
 
     public function detectSourceTable(): ?string
@@ -200,7 +204,6 @@ final class FieldsMigrator
         $existingMap = $this->loadExistingBuyinfoTicketIds();
         $supplierIndex = $this->buildNormalizedIndex('glpi_suppliers', ['name']);
         $locationIndex = $this->buildNormalizedIndex('glpi_locations', ['completename', 'name']);
-        $userIndex = $this->buildUserNormalizedIndex();
 
         $createdVirtualOptions = [];
         $now = date('Y-m-d H:i:s');
@@ -254,9 +257,6 @@ final class FieldsMigrator
             // Fornecedor -> nativo glpi_suppliers ou fallback textual
             [$supplierId, $supplierCustom] = $this->resolveSupplier($row, $supplierIndex);
 
-            // Aprovado por -> nativo glpi_users ou fallback textual
-            [$approvedByUserId, $approvedByCustom] = $this->resolveApprovedBy($row, $userIndex);
-
             // Forma de pagamento -> casa com lista ou preserva em detalhes
             $paymentRaw = trim((string) ($row['formadepgtofield'] ?? ''));
             $paymentOptionId = null;
@@ -294,8 +294,8 @@ final class FieldsMigrator
                 'negotiated_value'         => $negotiatedValue,
                 'discount_value'           => $discountValue,
                 'approval_date'            => $approvalDate,
-                'approved_by_users_id'     => $approvedByUserId,
-                'approved_by_custom'       => $approvedByCustom,
+                'approved_by_users_id'     => 0,
+                'approved_by_custom'       => null,
                 'migrated_from_fields'     => 1,
                 'users_id_mod'             => $currentUserId,
                 'date_mod'                 => $now,
@@ -305,14 +305,32 @@ final class FieldsMigrator
                 try {
                     if ($alreadyExists) {
                         $this->db->update(Purchase::getTable(), $payload, ['tickets_id' => $ticketId]);
+                        $existingRow = $this->db->request([
+                            'SELECT' => ['id'],
+                            'FROM'   => Purchase::getTable(),
+                            'WHERE'  => ['tickets_id' => $ticketId],
+                            'LIMIT'  => 1,
+                        ])->current();
+                        $purchaseId = is_array($existingRow) ? (int) ($existingRow['id'] ?? 0) : 0;
                         $report['updated']++;
                     } else {
                         $payload['tickets_id'] = $ticketId;
                         $payload['users_id_creation'] = $currentUserId;
                         $payload['date_creation'] = $now;
                         $this->db->insert(Purchase::getTable(), $payload);
+                        $purchaseId = (int) $this->db->insertId();
                         $existingMap[$ticketId] = true;
                         $report['imported']++;
+                    }
+
+                    if ($purchaseId > 0 && $this->db->tableExists(Purchase::SUPPLIERS_TABLE)) {
+                        $this->db->delete(Purchase::SUPPLIERS_TABLE, ['purchases_id' => $purchaseId]);
+                        if ($supplierId > 0) {
+                            $this->db->insert(Purchase::SUPPLIERS_TABLE, [
+                                'purchases_id' => $purchaseId,
+                                'suppliers_id' => $supplierId,
+                            ]);
+                        }
                     }
                 } catch (\Throwable $e) {
                     if (count($report['warnings']) < 30) {

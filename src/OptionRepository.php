@@ -26,6 +26,11 @@ final class OptionRepository
             'description'     => 'Situação de aprovação da compra.',
             'purchase_column' => 'approved_option_id',
         ],
+        'aprovado_por' => [
+            'label'           => 'Aprovado por',
+            'description'     => 'Alçada responsável pela aprovação da compra (regras do setor).',
+            'purchase_column' => 'approved_by_option_id',
+        ],
         'nota_fiscal' => [
             'label'           => 'Nota fiscal',
             'description'     => 'Situação da nota fiscal da aquisição.',
@@ -83,6 +88,11 @@ final class OptionRepository
             'Em análise',
             'Pendente',
         ],
+        'aprovado_por' => [
+            'Diretoria',
+            'Superintendente',
+            'Compras',
+        ],
         'nota_fiscal' => [
             'Emitida',
             'Recebida',
@@ -101,25 +111,33 @@ final class OptionRepository
             'Em trânsito',
         ],
         'avaliacao_aquisicao' => [
-            'Ótimo',
-            'Bom',
-            'Regular',
-            'Ruim',
-            'Não avaliado',
+            'Atende',
+            'Atende parcialmente',
+            'Não atende',
         ],
         'custo_beneficio' => [
-            'Ótimo',
-            'Bom',
-            'Regular',
-            'Ruim',
-            'Não avaliado',
+            'Atende',
+            'Atende parcialmente',
+            'Não atende',
         ],
         'resultado_final' => [
-            'Atendeu plenamente',
-            'Atendeu parcialmente',
-            'Não atendeu',
-            'Em avaliação',
+            'Atende',
+            'Atende parcialmente',
+            'Não atende',
         ],
+    ];
+
+    /** Opções legadas das versões 1.0/1.1 substituídas pelo padrão ISO 9001. */
+    private const LEGACY_EVAL_NAMES = [
+        'otimo',
+        'bom',
+        'regular',
+        'ruim',
+        'nao avaliado',
+        'atendeu plenamente',
+        'atendeu parcialmente',
+        'nao atendeu',
+        'em avaliacao',
     ];
 
     public function __construct(private readonly DBmysql $db)
@@ -161,6 +179,81 @@ final class OptionRepository
                     'date_mod'      => $now,
                 ]);
                 $order += 10;
+            }
+        }
+    }
+
+    /**
+     * Garante as opções padrão de Aprovado Por (Diretoria/Superintendente/Compras)
+     * e o padrão ISO 9001 (Atende / Atende parcialmente / Não atende) nas 3 avaliações.
+     */
+    public function syncStandardLists(): void
+    {
+        if (!$this->db->tableExists(self::TABLE)) {
+            return;
+        }
+
+        $now = date('Y-m-d H:i:s');
+        $targetLists = ['aprovado_por', 'avaliacao_aquisicao', 'custo_beneficio', 'resultado_final'];
+
+        foreach ($targetLists as $listKey) {
+            $order = 10;
+            foreach (self::DEFAULT_OPTIONS[$listKey] as $standardName) {
+                $existing = $this->findByName($listKey, $standardName);
+                if ($existing !== null) {
+                    $this->db->update(
+                        self::TABLE,
+                        [
+                            'name'       => $standardName,
+                            'sort_order' => $order,
+                            'is_active'  => 1,
+                            'date_mod'   => $now,
+                        ],
+                        ['id' => (int) $existing['id']]
+                    );
+                } else {
+                    $this->db->insert(self::TABLE, [
+                        'list_key'      => $listKey,
+                        'name'          => $standardName,
+                        'sort_order'    => $order,
+                        'is_active'     => 1,
+                        'date_creation' => $now,
+                        'date_mod'      => $now,
+                    ]);
+                }
+                $order += 10;
+            }
+        }
+
+        // Desativa (ou remove se não usada) opções legadas das 3 listas de avaliação
+        foreach (['avaliacao_aquisicao', 'custo_beneficio', 'resultado_final'] as $evalList) {
+            $column = self::LIST_DEFINITIONS[$evalList]['purchase_column'];
+            foreach ($this->db->request([
+                'SELECT' => ['id', 'name'],
+                'FROM'   => self::TABLE,
+                'WHERE'  => ['list_key' => $evalList],
+            ]) as $row) {
+                $norm = Dashboard::normalize((string) $row['name']);
+                if (!in_array($norm, self::LEGACY_EVAL_NAMES, true)) {
+                    continue;
+                }
+                $optId = (int) $row['id'];
+                $used = $this->db->tableExists(Purchase::getTable()) && count($this->db->request([
+                    'SELECT' => ['id'],
+                    'FROM'   => Purchase::getTable(),
+                    'WHERE'  => [$column => $optId],
+                    'LIMIT'  => 1,
+                ])) > 0;
+
+                if ($used) {
+                    $this->db->update(
+                        self::TABLE,
+                        ['is_active' => 0, 'date_mod' => $now],
+                        ['id' => $optId]
+                    );
+                } else {
+                    $this->db->delete(self::TABLE, ['id' => $optId]);
+                }
             }
         }
     }
