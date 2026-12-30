@@ -60,6 +60,7 @@ if (!empty($query['local']) && !is_array($query['local']) && !in_array($query['l
 }
 
 $webDir = Plugin::getWebDir('buyinfo');
+$assetVer = defined('PLUGIN_BUYINFO_VERSION') ? PLUGIN_BUYINFO_VERSION : '1.2.1';
 
 TemplateRenderer::getInstance()->display('@buyinfo/dashboard.html.twig', [
     'query'                     => $query,
@@ -77,8 +78,9 @@ TemplateRenderer::getInstance()->display('@buyinfo/dashboard.html.twig', [
     'export_url'                => $webDir . '/front/export.php' . ($queryString !== '' ? '?' . $queryString : ''),
     'config_url'                => $webDir . '/front/config.php',
     'dashboard_url'             => $webDir . '/front/dashboard.php',
-    'css_url'                   => $webDir . '/public/css/buyinfo.css',
-    'js_url'                    => $webDir . '/public/js/dashboard.js',
+    'css_url'                   => $webDir . '/public/css/buyinfo.css?v=' . $assetVer,
+    'searchable_js_url'         => $webDir . '/public/js/searchable-select.js?v=' . $assetVer,
+    'js_url'                    => $webDir . '/public/js/dashboard.js?v=' . $assetVer,
     'evaluation_options'        => [
         'atende'        => 'Atende',
         'parcial'       => 'Atende parcialmente',

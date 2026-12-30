@@ -78,12 +78,16 @@ final class Purchase extends CommonDBTM
         $service = new PurchaseService($DB);
         $context = $service->getFormContext($ticketId);
 
+        $webDir = Plugin::getWebDir('buyinfo');
+        $assetVer = defined('PLUGIN_BUYINFO_VERSION') ? PLUGIN_BUYINFO_VERSION : '1.2.1';
+
         TemplateRenderer::getInstance()->display('@buyinfo/ticket_tab.html.twig', [
-            'context'      => $context,
-            'can_edit'     => Rights::canEdit(),
-            'form_action'  => Plugin::getWebDir('buyinfo') . '/front/purchase.form.php',
-            'dashboard_url' => Plugin::getWebDir('buyinfo') . '/front/dashboard.php',
-            'css_url'      => Plugin::getWebDir('buyinfo') . '/public/css/buyinfo.css',
+            'context'           => $context,
+            'can_edit'          => Rights::canEdit(),
+            'form_action'       => $webDir . '/front/purchase.form.php',
+            'dashboard_url'     => $webDir . '/front/dashboard.php',
+            'css_url'           => $webDir . '/public/css/buyinfo.css?v=' . $assetVer,
+            'searchable_js_url' => $webDir . '/public/js/searchable-select.js?v=' . $assetVer,
         ]);
 
         return true;

@@ -1,4 +1,5 @@
 <link rel="stylesheet" href="{{ css_url }}">
+<script src="{{ searchable_js_url }}"></script>
 
 <div class="container-fluid py-3 buyinfo-ticket-tab" id="buyinfo-ticket-tab-{{ context.ticket.id }}">
     <div class="card">
@@ -115,26 +116,12 @@
         });
     });
 
-    if (window.jQuery && window.jQuery.fn && window.jQuery.fn.select2) {
-        const $ = window.jQuery;
-        $(root).find('select.buyinfo-select2').each(function () {
-            const $el = $(this);
-            if ($el.hasClass('select2-hidden-accessible')) {
-                $el.select2('destroy');
-            }
-            const isMultiple = $el.prop('multiple');
-            $el.select2({
-                width: '100%',
-                placeholder: $el.data('placeholder') || 'Selecione...',
-                allowClear: !isMultiple && !$el.prop('disabled'),
-                closeOnSelect: !isMultiple,
-                minimumResultsForSearch: 0,
-                language: {
-                    noResults: () => 'Nenhum resultado encontrado',
-                    searching: () => 'Pesquisando...',
-                },
-            });
-        });
-    }
+    const enhanceSelects = () => {
+        if (window.BuyinfoSearchableSelect) {
+            window.BuyinfoSearchableSelect.enhance(root);
+        }
+    };
+    enhanceSelects();
+    window.setTimeout(enhanceSelects, 50);
 })();
 </script>

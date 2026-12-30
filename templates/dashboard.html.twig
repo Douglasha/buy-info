@@ -54,7 +54,7 @@
                 </div>
                 <div class="col-6 col-sm-4 col-md-2">
                     <label class="form-label mb-1 small">Avaliação fornecedor</label>
-                    <select class="form-select form-select-sm buyinfo-filter-select2" name="avaliacao" data-placeholder="Todas">
+                    <select class="form-select form-select-sm" data-buyinfo-searchable name="avaliacao" data-placeholder="Todas">
                         <option value="">Todas</option>
                         {% for code, label in evaluation_options %}
                             <option value="{{ code }}" {{ (query.avaliacao ?? '') == code ? 'selected' : '' }}>{{ label }}</option>
@@ -83,7 +83,7 @@
                 </div>
                 <div class="col-6 col-sm-4 col-md-2">
                     <label class="form-label mb-1 small">Local de uso</label>
-                    <select class="form-select form-select-sm buyinfo-filter-select2" name="local" data-placeholder="Todos">
+                    <select class="form-select form-select-sm" data-buyinfo-searchable name="local" data-placeholder="Todos">
                         <option value="">Todos</option>
                         {% for loc in available_locations %}
                             <option value="{{ loc }}" {{ (query.local ?? '') == loc ? 'selected' : '' }}>{{ loc }}</option>
@@ -366,4 +366,5 @@
 
 <div class="buyinfo-toast-container" id="buyinfo-toast-container" aria-live="polite"></div>
 
+<script src="{{ searchable_js_url }}"></script>
 <script src="{{ js_url }}"></script>

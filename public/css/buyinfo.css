@@ -127,51 +127,250 @@
   border: 1px dashed var(--tblr-border-color, #dce1e7);
 }
 
-/* Ajustes Select2 dentro do drawer e filtros do GLPI 11 */
-.buyinfo-drawer .select2-container {
-  width: 100% !important;
+/* Componente nativo de select pesquisável e seleção múltipla */
+.buyinfo-native-select-hidden {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+  pointer-events: none !important;
 }
 
-.buyinfo-drawer .select2-container--open {
-  z-index: 1070;
+.buyinfo-combo {
+  position: relative;
+  width: 100%;
 }
 
-.buyinfo-drawer .select2-container--default .select2-selection--single {
+.buyinfo-combo-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  width: 100%;
   min-height: 36px;
-  border-color: var(--tblr-border-color, #dce1e7);
+  padding: .375rem .625rem;
+  font-size: .875rem;
+  line-height: 1.4;
+  color: var(--tblr-body-color, #1e293b);
   background-color: var(--tblr-bg-forms, #fff);
-  display: flex;
-  align-items: center;
+  border: 1px solid var(--tblr-border-color, #dce1e7);
+  border-radius: var(--tblr-border-radius, 4px);
+  cursor: pointer;
+  user-select: none;
+  transition: border-color .15s ease, box-shadow .15s ease;
 }
 
-.buyinfo-drawer .select2-container--default .select2-selection--multiple {
-  min-height: 38px;
-  border-color: var(--tblr-border-color, #dce1e7);
-  background-color: var(--tblr-bg-forms, #fff);
-  padding: 2px 6px;
-}
-
-.buyinfo-drawer .select2-container--default .select2-selection--multiple .select2-selection__choice {
-  background-color: var(--tblr-primary-lt, #e6f0ff);
-  border: 1px solid var(--tblr-primary, #206bc4);
-  color: var(--tblr-primary, #206bc4);
-  border-radius: .25rem;
-  font-size: .8rem;
-  padding: 1px 6px;
-  margin-top: 3px;
-}
-
-.buyinfo-dashboard #buyinfo-filters .select2-container {
-  width: 100% !important;
-}
-
-.buyinfo-dashboard #buyinfo-filters .select2-container--default .select2-selection--single {
+.buyinfo-combo.is-sm .buyinfo-combo-trigger {
   min-height: 30px;
-  height: 30px;
-  border-color: var(--tblr-border-color, #dce1e7);
+  padding: .2rem .5rem;
   font-size: .8125rem;
+}
+
+.buyinfo-combo.is-open .buyinfo-combo-trigger,
+.buyinfo-combo-trigger:focus {
+  outline: 0;
+  border-color: var(--tblr-primary, #206bc4);
+  box-shadow: 0 0 0 .2rem rgba(32, 107, 196, .16);
+}
+
+.buyinfo-combo.is-disabled .buyinfo-combo-trigger {
+  background-color: var(--tblr-bg-surface-secondary, #f1f5f9);
+  opacity: .75;
+  cursor: not-allowed;
+}
+
+.buyinfo-combo-value {
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
   align-items: center;
+}
+
+.buyinfo-combo-placeholder {
+  color: var(--tblr-secondary, #6c7a91);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.buyinfo-combo-single-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.buyinfo-combo-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .3rem;
+  max-width: 100%;
+}
+
+.buyinfo-combo-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  max-width: 100%;
+  padding: .1rem .45rem;
+  font-size: .78rem;
+  font-weight: 500;
+  background-color: var(--tblr-primary-lt, #e6f0ff);
+  color: var(--tblr-primary, #206bc4);
+  border: 1px solid rgba(32, 107, 196, .25);
+  border-radius: .25rem;
+}
+
+.buyinfo-combo-tag-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 24rem;
+}
+
+.buyinfo-combo-tag-remove {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  margin-left: .1rem;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+  opacity: .7;
+}
+
+.buyinfo-combo-tag-remove:hover {
+  opacity: 1;
+}
+
+.buyinfo-combo-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  flex: 0 0 auto;
+  color: var(--tblr-secondary, #6c7a91);
+}
+
+.buyinfo-combo-clear {
+  border: 0;
+  background: transparent;
+  color: var(--tblr-secondary, #6c7a91);
+  font-size: 1.05rem;
+  line-height: 1;
+  padding: 0 .15rem;
+  cursor: pointer;
+}
+
+.buyinfo-combo-clear:hover {
+  color: var(--tblr-danger, #d63939);
+}
+
+.buyinfo-combo-arrow {
+  display: inline-flex;
+  align-items: center;
+  font-size: .9rem;
+  transition: transform .15s ease;
+}
+
+.buyinfo-combo.is-open .buyinfo-combo-arrow {
+  transform: rotate(180deg);
+}
+
+.buyinfo-combo-menu {
+  position: fixed;
+  z-index: 1090;
+  background: var(--tblr-card-bg, #fff);
+  color: var(--tblr-body-color, #1e293b);
+  border: 1px solid var(--tblr-border-color, #dce1e7);
+  border-radius: .5rem;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, .18);
+  overflow: hidden;
+}
+
+.buyinfo-combo-search-wrap {
+  padding: .5rem;
+  border-bottom: 1px solid var(--tblr-border-color, #dce1e7);
+  background: var(--tblr-bg-surface-secondary, #f8fafc);
+}
+
+.buyinfo-combo-list {
+  max-height: 230px;
+  overflow-y: auto;
+  padding: .25rem;
+}
+
+.buyinfo-combo-option {
+  display: flex;
+  align-items: flex-start;
+  gap: .5rem;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: .42rem .55rem;
+  border-radius: .35rem;
+  font-size: .85rem;
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.buyinfo-combo-option:hover,
+.buyinfo-combo-option.is-active {
+  background: var(--tblr-bg-surface-secondary, #f1f5f9);
+}
+
+.buyinfo-combo-option.is-selected {
+  background: var(--tblr-primary-lt, #e6f0ff);
+  color: var(--tblr-primary, #206bc4);
+  font-weight: 500;
+}
+
+.buyinfo-combo-option-text {
+  white-space: normal;
+  word-break: break-word;
+}
+
+.buyinfo-combo-check {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+  border-radius: 3px;
+  border: 1px solid var(--tblr-border-color-dark, #cbd5e1);
+  background: var(--tblr-bg-forms, #fff);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: .75rem;
+}
+
+.buyinfo-combo-option.is-selected .buyinfo-combo-check {
+  background: var(--tblr-primary, #206bc4);
+  border-color: var(--tblr-primary, #206bc4);
+  color: #fff;
+}
+
+.buyinfo-combo-empty,
+.buyinfo-combo-hint {
+  padding: .6rem .75rem;
+  font-size: .8rem;
+  color: var(--tblr-secondary, #6c7a91);
+  text-align: center;
+}
+
+.buyinfo-combo-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: .45rem .65rem;
+  border-top: 1px solid var(--tblr-border-color, #dce1e7);
+  background: var(--tblr-bg-surface-secondary, #f8fafc);
 }
 
 /* Drawer lateral customizado (independente da versão do bundle Bootstrap do GLPI) */

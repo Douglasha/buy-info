@@ -4,6 +4,13 @@ Todas as mudanças relevantes do plugin **Gestão de Compras (`buyinfo`)** serã
 
 O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o versionamento segue [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
+## [1.2.1] - 2026-12-30
+
+### Corrigido
+- Substituída a dependência do Select2 (que não é carregado por padrão em páginas customizadas do GLPI 11) por um componente nativo de combobox pesquisável (`public/js/searchable-select.js`), garantindo busca instantânea em todos os campos de seleção do drawer, da aba do chamado e dos filtros.
+- Corrigida a exibição e seleção múltipla do campo **Fornecedor(es)**: agora funciona como campo pesquisável compacto com checkboxes no dropdown e tags removíveis, sem estourar o layout.
+- Expandidos os campos **Local de uso** e **Fornecedor(es)** para largura total (`col-12`) no formulário para melhor leitura de nomes extensos, e adicionado cache-busting (`?v=1.2.1`) nos assets CSS/JS.
+
 ## [1.2.0] - 2026-12-30
 
 ### Adicionado
