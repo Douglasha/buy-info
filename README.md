@@ -2,6 +2,8 @@
 
 Plugin nativo para GLPI 10/11 que substitui o uso de campos adicionais externos (plugin **Fields**) na gestão das informações de compras dos chamados, trazendo o preenchimento diretamente para a lista de chamados de compras e mantendo uma aba sincronizada no próprio chamado.
 
+> 📖 **Manual do Usuário Final:** consulte o guia passo a passo ilustrado em [docs/MANUAL_USUARIO.md](docs/MANUAL_USUARIO.md).
+
 ## Principais recursos
 
 - **Armazenamento 100% nativo** em tabelas próprias (`glpi_plugin_buyinfo_purchases`, `glpi_plugin_buyinfo_purchases_suppliers` e `glpi_plugin_buyinfo_options`), sem depender do plugin Fields.
